@@ -1,48 +1,23 @@
-# BaitQuest
+# CyberQuest by BaitCheck
 
 **Play Smart. Stay Secure.**
 
-BaitQuest is an open-source, self-hostable cybersecurity, privacy, and fraud-awareness game platform. It delivers short, interactive missions that help employees practise safer decisions through realistic financial-services and workplace scenarios.
+CyberQuest is an interactive, multi-tenant cybersecurity, privacy (NDPA/GDPR), and fraud-awareness game platform tightly integrated with **BaitCheck v2** (`v2.baitcheck.io`). It delivers **53 short weekly interactive missions** across **7 server-authoritative game modes** tailored to African and global modern financial-services and enterprise threats.
 
 ## What Is Implemented
 
-- **15-Mission Verified Catalogue:** 5 preserved core reference scenarios + 10 Nigerian banking, agency banking, fintech, and workplace scenarios under `examples/missions/`.
-- **Campaign-Scoped Player Portal (`/player/`):** Employees sign in via Google OpenID Connect or single-use private invitation links, see only missions in their assigned campaigns, complete interactive scenarios (`inspect`, `hotspot`, `single_choice`, `drag_and_drop`), earn XP and badges, and replay completed missions in Practice Mode.
-- **Admin Console (`/admin/`):** Mandatory TOTP 2FA administrator bootstrap and login, organisation settings, participant roster management (including CSV import, invite regeneration, disable/reactivate, and permanent deletion), campaign lifecycle management, executive CSV analytics exports, hash-chained audit logs, and online SQLite backups (`VACUUM INTO`).
-- **Configurable Challenge Frequency:** Six calendar-aligned scheduling cadences (`hourly`, `daily`, `weekly`, `monthly`, `quarterly`, `annually`) configurable by administrators at organisation and campaign levels with IANA timezone support, duplicate-period prevention, and full preservation of user history/scores on schedule changes. See [docs/challenge-frequency.md](docs/challenge-frequency.md).
-- **Server-Authoritative Mission Package Contract (v0.1):** Strict separation of player-facing `mission.yaml` from server-only `server.yaml` scoring, answers, and feedback, with dynamic package discovery and immutable `package_snapshots` versioning.
-
-## Complete 15-Mission Catalogue
-
-> `difficulty` and `department` are recorded in documentation only and are intentionally excluded from `mission.yaml` to maintain strict Mission Package Contract v0.1 compatibility. Full details and the 10-department coverage matrix are maintained in [docs/mission-catalogue.md](docs/mission-catalogue.md).
-
-| # | Mission ID | Title | Primary Department | Secondary Department | Difficulty | Interactions | Time |
-|---|---|---|---|---|---|---|---|
-| 1 | `spot-the-bait` | Spot the Bait | Operations | IT & InfoSec | Beginner | `inspect`, `single_choice` | 4 min |
-| 2 | `sort-the-signals` | Sort the Signals | Operations | Human Resources | Beginner | `drag_and_drop` | 3 min |
-| 3 | `the-unknown-usb` | The Unknown USB | IT & InfoSec | Operations | Beginner | `inspect`, `single_choice` | 4 min |
-| 4 | `the-wrong-recipient` | The Wrong Recipient | Risk & Compliance | Customer Service | Intermediate | `inspect`, `single_choice` | 4 min |
-| 5 | `was-that-really-you` | Was That Really You? | Finance & Treasury | Executive Management | Intermediate | `inspect`, `single_choice` (2 stages) | 4 min |
-| 6 | `fake-credit-alert-release` | Alert Received, Money Missing? | Branch & Agency Banking | Operations | Intermediate | `hotspot`, `single_choice` | 4 min |
-| 7 | `pos-agent-reversal-scam` | The Double-Debit Reversal | Branch & Agency Banking | Customer Service | Intermediate | `inspect`, `single_choice` (2 stages) | 5 min |
-| 8 | `bvn-nin-impersonation-call` | Verify Your BVN to Unblock | Customer Service | Risk & Compliance | Beginner | `hotspot`, `single_choice` | 4 min |
-| 9 | `ussd-authorisation-trap` | Dial to Cancel the Charge | IT & InfoSec | Customer Service | Intermediate | `inspect`, `single_choice` | 4 min |
-| 10 | `whatsapp-executive-rush` | MD on WhatsApp: Urgent Settlement | Executive Management | Finance & Treasury | Beginner | `hotspot`, `single_choice` | 4 min |
-| 11 | `vendor-account-switch` | Revised Supplier Bank Mandate | Procurement | Finance & Treasury | Intermediate | `inspect`, `single_choice` (2 stages) | 5 min |
-| 12 | `payroll-data-harvest` | Urgent HR Payroll Verification | Human Resources | Finance & Treasury | Intermediate | `drag_and_drop` | 5 min |
-| 13 | `fake-audit-compliance-notice` | Unscheduled Audit Data Demand | Internal Audit | Risk & Compliance | Advanced | `inspect`, `single_choice` | 5 min |
-| 14 | `internal-it-staff-impersonation` | The Head Office IT Upgrade Call | IT & InfoSec | Operations | Intermediate | `hotspot`, `single_choice` | 4 min |
-| 15 | `data-handling-channel-triage` | Where Does This File Belong? | Risk & Compliance | Internal Audit | Beginner | `drag_and_drop` | 4 min |
-
-## Configurable Challenge Frequency
-
-Administrators configure challenge delivery cadence without modifying any mission package files:
-
-- **Supported cadences:** `hourly`, `daily`, `weekly` (default), `monthly`, `quarterly`, `annually`.
-- **Where to configure:** Admin Console → **Settings → Organisation** (org default) or **Campaigns → New campaign / Schedule** (per-campaign override), or via `PATCH /api/operator/schedule-config` and `PATCH /api/operator/campaigns/:campaignId/schedule`.
-- **Safety guarantees:** Period boundaries honour the configured IANA timezone (e.g. `Africa/Lagos`), database constraints prevent duplicate assignments within the same period, and changing frequency updates only future unreleased assignments while preserving all completed history, attempts, scores, XP, and badges.
-
-See [docs/challenge-frequency.md](docs/challenge-frequency.md) for the complete specification.
+- **53-Week Verified Mission Catalogue (`examples/missions/`, `VALID=53 FAILED=0`):** Covers all 53 ISO weeks of the year — all 15 original scenarios refreshed for 2026+ threats plus 38 new scenarios spanning WhatsApp fraud, AI voice/video deepfakes, Shadow AI, BEC, MFA push bombing, Quishing, instant-rail/POS/MoMo reversal scams, SIM-swap containment, rogue OAuth apps, NDPA/GDPR data protection, physical drop-boxes, and supply-chain attacks.
+- **7 Server-Authoritative Game Modes:**
+  1. **Live Chat Confrontation (`chat_confrontation`, 9 missions):** 3-turn simulated WhatsApp, Microsoft Teams, or live voice-clone call with real-time attacker pushback bubbles.
+  2. **Rapid-Fire Inbox Defender (`triage_blitz`, 9 missions):** Arcade-style 5-alert deck across Email, WhatsApp, SMS, MFA, QR PDFs, and LinkedIn (**Approve / Safe**, **Verify Out-of-Band**, **Block & Report**).
+  3. **Crisis Response Sequencer (`sequence_order`, 9 missions):** 5-step breach containment ordering (SIM-swap, NDPA 72-hour leak, Golden-Hour wire recall, rogue OAuth revocation, hardware drop).
+  4. **Signal Sort (`drag_and_drop`, 6 missions):** Drag-or-tap classification into governance lanes.
+  5. **Forensic Evidence Hunt (`hotspot` / `inspect` + `single_choice`, 20 missions):** Interactive visual evidence inspection paired with tactical response selection.
+- **Gamified Campaign-Scoped Player Portal (`/player/`):** Employees authenticate via Google OIDC or single-use private invitation links, see only their organisation's assigned campaigns, enjoy a dark-navy **"Next Mission Ready" Hero Spotlight**, **Defender Rank & Season Journey HUD**, 53-week **Search / Status / Game-Mode filters**, live **Game HUD** with mutable Web Audio SFX, **Rank `S / A / B / C`** radial SVG score debrief, private bank-only leaderboard (unauthenticated requests return `[]`), and Practice Mode replays.
+- **Native Multi-Tenant BaitCheck v2 Integration (`/api/integrations/baitcheck/*`):** Authenticated via a single shared HMAC secret (`CYBERQUEST_INTERNAL_SECRET`), allowing each tenant admin to manage their organisation's entire CyberQuest programme natively inside `v2.baitcheck.io/cyberquest` (roster sync, branded invite emails, 53-week/12-week/custom campaign launcher, cadence/timezone scheduling, private leaderboard, and automatic EWMA risk-credit webhooks on ≥70% completions).
+- **Platform Admin Console (`/admin/`) & Anonymized Ecosystem Benchmarks:** Mandatory TOTP 2FA operator console retaining all Overview, People, Campaigns, and Settings workflows plus a new **Ecosystem Benchmarks** tab (`GET /api/operator/ecosystem-benchmarks` & `/export.csv`) providing strictly zero-PII, k-anonymized cross-organisation aggregates (≥3 orgs for org quartiles; ≥2 orgs & ≥5 attempts for functional rollups) for ecosystem threat reports.
+- **Configurable Challenge Frequency:** Six calendar-aligned cadences (`hourly`, `daily`, `weekly`, `monthly`, `quarterly`, `annually`) with IANA timezone support and full progress preservation on schedule changes. See [docs/challenge-frequency.md](docs/challenge-frequency.md).
+- **Server-Authoritative Mission Package Contract (v0.1):** Strict separation of player-facing `mission.yaml` from server-only `server.yaml` scoring and answers (`FORBIDDEN_PLAYER_KEYS` enforced by both runtime and validator), with dynamic discovery and immutable `package_snapshots` versioning.
 
 ## Mission Authoring & Validation Workflow
 
@@ -53,48 +28,30 @@ mission-name/
 ├── mission.yaml          # Player-facing mission content (no scores, answers, or feedback)
 ├── server.yaml           # Server-authoritative answers, scoring, and feedback
 ├── asset-manifest.yaml   # Declared assets with SHA-256 checksums & provenance
-├── assets/               # Sanitized local vector/image assets
-└── README.md             # Scenario overview, departments, difficulty & asset notes
+├── assets/               # Sanitized local vector/image assets (optional for chat/blitz/sequence/sort)
+└── README.md             # Scenario overview & notes
 ```
 
-### Supported CLI Commands
+### Validating All 53 Missions
 
 ```bash
-# Scaffold a mission
-python -m tools.mission_cli new payment-approval
-
-# Validate a package (requires PyYAML and jsonschema in Python environment)
-python -m tools.mission_cli validate examples/missions/payment-approval --json
-
-# Package a mission archive
-python -m tools.mission_cli package examples/missions/payment-approval -o dist/payment-approval-1.0.0.zip --json
-
-# Inspect a package archive
-python -m tools.mission_cli inspect dist/payment-approval-1.0.0.zip --json
+python3 -m venv /tmp/cq-val-venv
+/tmp/cq-val-venv/bin/pip install -r tools/mission-validator/requirements.txt
+for d in examples/missions/*/; do
+  /tmp/cq-val-venv/bin/python tools/mission-validator/validate_mission.py "$d"
+done
 ```
-
-> **Note on CLI commands:** `tools/mission_cli` supports `validate`, `hash`, `package`, `inspect`, and `new`. There is no interactive `preview` subcommand in the Python CLI. Automated end-to-end contract validation, payload hygiene checks, scheduler tests, and exhaustive path testing across all 15 missions are available via:
->
-> ```bash
-> node server/verifyPhase1.mjs
-> node server/verifyExpansion.mjs
-> ```
-
-### Runtime Dynamic Discovery
-
-The Node.js runtime dynamically inspects `examples/missions/` and validates/registers updated packages without restarting containers, while binding historical attempts to immutable snapshots in `package_snapshots`.
 
 ## Technology & Deployment
 
 - **Runtime:** Node.js 22 (built-in `node:sqlite` in WAL mode) + Express
 - **Frontends:** React + TypeScript + Vite + Tailwind CSS v4 (`/player/` and `/admin/`)
-- **Database Migrations:** Idempotent SQL migrations `runtime/migrations/001` through `019`
-- **Deployment Target:** Docker Compose behind Caddy at `https://play.baitcheck.io/` (see [docs/operations/deployment-and-recovery.md](docs/operations/deployment-and-recovery.md) and [deploy/README.md](deploy/README.md))
+- **Database Migrations:** Idempotent SQL migrations `runtime/migrations/001` through `020`
+- **Bridge Env Vars (`docker-compose.yml`):** `CYBERQUEST_INTERNAL_SECRET`, `BAITCHECK_WEBHOOK_SECRET`, `BAITCHECK_V2_URL=https://v2.baitcheck.io`
+- **Deployment Target:** Docker Compose behind Caddy at `https://play.baitcheck.io/`
 
-**Data preservation:** Do not run `docker compose down -v` for routine updates; doing so removes persistent SQLite volumes.
+**Data preservation:** Never run `docker compose down -v` for routine updates; doing so removes persistent SQLite volumes.
 
 ## Licence & Contributing
 
-The repository is licensed under the [Apache License 2.0](LICENSE). Mission content carries package-level `CC-BY-4.0` declarations in each package's `mission.yaml`, `asset-manifest.yaml`, and `README.md`.
-
-Please read [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [SECURITY.md](SECURITY.md) before contributing.
+Licensed under the [Apache License 2.0](LICENSE). Mission content carries package-level `CC-BY-4.0` declarations. See [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [SECURITY.md](SECURITY.md).
