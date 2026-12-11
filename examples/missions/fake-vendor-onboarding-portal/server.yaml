@@ -1,0 +1,37 @@
+mission_id: fake-vendor-onboarding-portal
+mission_version: 1.0.0
+scoring:
+  max_raw_score: 100
+  normalization: linear_to_100
+  unanswered_policy: zero_for_interaction
+interactions:
+  spot-indicators:
+    response_type: hotspot_ids
+    scoring:
+      mode: hotspot_selection
+      points: 45
+      required_evidence_ids:
+      - delisting-threat
+      - lookalike-client-domain
+      - m365-sso-for-vendor
+      partial_credit:
+        enabled: true
+        points_per_required_item: 15
+    feedback:
+      correct: Well spotted. You identified all three red flags in Supply-Chain Vendor
+        Portal Impersonation.
+      partial: Good start — review all three highlighted evidence cards to make sure
+        you didn't miss a subtle warning sign.
+      incorrect: Inspect each of the three highlighted evidence cards closely — attackers
+        combine technical clues with urgency.
+  choose-safe-action:
+    response_type: option_id
+    scoring:
+      mode: single_correct
+      points: 55
+      correct_option_id: verify-client-procurement
+    feedback:
+      correct: Correct. Supply-chain impersonation steals both credentials and genuine
+        corporate bank letters (which attackers later reuse in BEC scams).
+      incorrect: Unsafe choice. Correct. Supply-chain impersonation steals both credentials
+        and genuine corporate bank letters (which attackers later reuse in BEC scams).

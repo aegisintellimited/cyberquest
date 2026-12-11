@@ -1,0 +1,13 @@
+assets:
+- id: malicious-browser-extension-evidence
+  path: assets/malicious-browser-extension-evidence.svg
+  media_type: image/svg+xml
+  sha256: d61275954f40b00d740d8bc7383fe74380ed0377413c4b6edee34e042de62e75
+  licence: CC-BY-4.0
+  source: Created as original programmatic SVG vector artwork for the CyberQuest 53-Week
+    Pan-African & Global mission library (fictional organisations only)
+  attribution: CyberQuest by BaitCheck Mission Authoring Team (CC-BY-4.0)
+  alt_text: Browser Alert — 'Free PDF Merger' Requests New Permissions — Recognize
+    over-privileged or hijacked Chrome/Edge extensions that silently read banking
+    and corporate web sessions.
+  decorative: false

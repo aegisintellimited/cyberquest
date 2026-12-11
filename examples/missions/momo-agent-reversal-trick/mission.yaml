@@ -1,0 +1,69 @@
+content_schema_version: '0.1'
+id: momo-agent-reversal-trick
+version: 1.0.0
+content_license: CC-BY-4.0
+title: Mobile Money 'Accidental Transfer' Scam
+description: Defeat social engineering targeting mobile-money / M-Pesa / MoMo users
+  with fake SMS credit alerts and frantic refund pleas.
+estimated_minutes: 4
+learning_objectives:
+- Spot key indicators of mobile money 'accidental transfer' scam
+- Recognize psychological urgency, authority, or trust manipulation
+- Take the verified out-of-band protective and reporting action
+start_scene_id: investigate-evidence
+scenes:
+- id: investigate-evidence
+  type: investigation
+  title: Mobile Money 'Accidental Transfer' Scam
+  body: You receive an SMS looking like a mobile-money deposit, followed immediately
+    by a distressed caller begging you to refund the money to a different number for
+    a hospital emergency.
+  asset_id: momo-agent-reversal-trick-evidence
+  interactions:
+  - id: spot-indicators
+    type: hotspot
+    prompt: Select all three warning signs in the evidence below.
+    asset_id: momo-agent-reversal-trick-evidence
+    response_required: true
+    hotspots:
+    - id: personal-sender-sms
+      label: Credit SMS came from a normal 11-digit mobile number, not official shortcode
+      region:
+        x: 5
+        y: 21
+        width: 90
+        height: 19
+    - id: wallet-balance-unchanged
+      label: Actual wallet balance inside the official app has not increased
+      region:
+        x: 5
+        y: 43
+        width: 90
+        height: 20
+    - id: different-refund-number
+      label: Caller pressures for an instant refund to a third-party number
+      region:
+        x: 5
+        y: 66
+        width: 90
+        height: 20
+  - id: choose-safe-action
+    type: single_choice
+    prompt: What is the safest next step?
+    response_required: true
+    options:
+    - id: refund-immediately
+      label: Refund the money right away because you saw the SMS alert
+    - id: send-half-back
+      label: Send half the amount to help with the emergency and check later
+    - id: read-pin-to-caller
+      label: Follow the caller's USSD prompt to 'auto-reverse' the transaction
+    - id: verify-official-app
+      label: Check your actual balance inside the official mobile-money app/USSD menu
+        — never refund based on an SMS or emotional call
+  next_scene_id: mission-complete
+- id: mission-complete
+  type: terminal
+  title: Mission Complete
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce
+    these defensive habits.

@@ -1,0 +1,38 @@
+mission_id: ai-prompt-injection-pdf
+mission_version: 1.0.0
+scoring:
+  max_raw_score: 100
+  normalization: linear_to_100
+  unanswered_policy: zero_for_interaction
+interactions:
+  spot-indicators:
+    response_type: hotspot_ids
+    scoring:
+      mode: hotspot_selection
+      points: 45
+      required_evidence_ids:
+      - hidden-white-text
+      - unexpected-ai-action
+      - untrusted-attachment
+      partial_credit:
+        enabled: true
+        points_per_required_item: 15
+    feedback:
+      correct: 'Well spotted. You identified all three red flags in The Poisoned Resume:
+        AI Prompt Injection.'
+      partial: Good start — review all three highlighted evidence cards to make sure
+        you didn't miss a subtle warning sign.
+      incorrect: Inspect each of the three highlighted evidence cards closely — attackers
+        combine technical clues with urgency.
+  choose-safe-action:
+    response_type: option_id
+    scoring:
+      mode: single_correct
+      points: 55
+      correct_option_id: halt-and-report
+    feedback:
+      correct: Correct. Indirect prompt injection hides rogue commands inside untrusted
+        PDFs or emails to hijack AI copilots. Always review every AI-proposed action.
+      incorrect: Unsafe choice. Correct. Indirect prompt injection hides rogue commands
+        inside untrusted PDFs or emails to hijack AI copilots. Always review every
+        AI-proposed action.

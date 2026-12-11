@@ -1,0 +1,13 @@
+assets:
+- id: fake-vendor-onboarding-portal-evidence
+  path: assets/fake-vendor-onboarding-portal-evidence.svg
+  media_type: image/svg+xml
+  sha256: 5a97427c00f0045a44107b9e43f889f19cc71821d268510e6310b584b1479874
+  licence: CC-BY-4.0
+  source: Created as original programmatic SVG vector artwork for the CyberQuest 53-Week
+    Pan-African & Global mission library (fictional organisations only)
+  attribution: CyberQuest by BaitCheck Mission Authoring Team (CC-BY-4.0)
+  alt_text: Procurement Alert — 'Renew Approved Supplier KYC Portal' — Spot fake procurement
+    and supplier onboarding portals harvesting corporate credentials and bank/tax
+    certificates.
+  decorative: false

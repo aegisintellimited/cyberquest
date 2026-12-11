@@ -1,0 +1,13 @@
+assets:
+- id: treasury-maker-checker-bypass-evidence
+  path: assets/treasury-maker-checker-bypass-evidence.svg
+  media_type: image/svg+xml
+  sha256: 425a86220a56517083e557fc0c96b853bb66b8396535bec87d9443595e8db689
+  licence: CC-BY-4.0
+  source: Created as original programmatic SVG vector artwork for the CyberQuest 53-Week
+    Pan-African & Global mission library (fictional organisations only)
+  attribution: CyberQuest by BaitCheck Mission Authoring Team (CC-BY-4.0)
+  alt_text: Internal Chat — 'Approve My Batch, I'm Stuck in Traffic' — Resist internal
+    or impersonated social engineering pressuring you to share a second-authorizer
+    token or skip dual control.
+  decorative: false

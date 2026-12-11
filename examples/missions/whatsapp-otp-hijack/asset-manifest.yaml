@@ -1,0 +1,13 @@
+assets:
+- id: whatsapp-otp-hijack-evidence
+  path: assets/whatsapp-otp-hijack-evidence.svg
+  media_type: image/svg+xml
+  sha256: 3b0d0de8f5bc19d10100c412670c476c09adb555a7a6a88f776f942a01353b46
+  licence: CC-BY-4.0
+  source: Created as original programmatic SVG vector artwork for the CyberQuest 53-Week
+    Pan-African & Global mission library (fictional organisations only)
+  attribution: CyberQuest by BaitCheck Mission Authoring Team (CC-BY-4.0)
+  alt_text: WhatsApp Chat — Compromised Colleague Request — Stop a hijacked colleague's
+    WhatsApp account from tricking you into forwarding your 6-digit SMS registration
+    code.
+  decorative: false

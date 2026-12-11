@@ -1,0 +1,69 @@
+content_schema_version: '0.1'
+id: rogue-ai-notetaker-oauth
+version: 1.0.0
+content_license: CC-BY-4.0
+title: 'Silent Access: Rogue AI Meeting Plugin'
+description: Stop an illicit OAuth consent prompt disguised as a helpful AI meeting
+  transcript assistant.
+estimated_minutes: 4
+learning_objectives:
+- 'Spot key indicators of silent access: rogue ai meeting plugin'
+- Recognize psychological urgency, authority, or trust manipulation
+- Take the verified out-of-band protective and reporting action
+start_scene_id: investigate-evidence
+scenes:
+- id: investigate-evidence
+  type: investigation
+  title: 'Silent Access: Rogue AI Meeting Plugin'
+  body: Clicking 'Enable AI Transcripts' on a meeting invite opens a clean Microsoft/Google
+    consent screen asking you to click Accept for an unverified app requesting full
+    mail and file scopes.
+  asset_id: rogue-ai-notetaker-oauth-evidence
+  interactions:
+  - id: spot-indicators
+    type: hotspot
+    prompt: Select all three warning signs in the evidence below.
+    asset_id: rogue-ai-notetaker-oauth-evidence
+    response_required: true
+    hotspots:
+    - id: unverified-publisher
+      label: App is published by an unverified third-party developer
+      region:
+        x: 5
+        y: 21
+        width: 90
+        height: 19
+    - id: excessive-mail-scope
+      label: Requests Mail.ReadWrite and Send permissions
+      region:
+        x: 5
+        y: 43
+        width: 90
+        height: 20
+    - id: all-files-offline
+      label: Requests persistent background access to all cloud files
+      region:
+        x: 5
+        y: 66
+        width: 90
+        height: 20
+  - id: choose-safe-action
+    type: single_choice
+    prompt: What is the safest next step?
+    response_required: true
+    options:
+    - id: accept-for-one-call
+      label: Click Accept for this meeting and plan to remove it next week
+    - id: cancel-report-it
+      label: Click Cancel immediately and verify with IT Security before connecting
+        any third-party plugin
+    - id: accept-no-password
+      label: Click Accept since it didn't ask for your password so it must be safe
+    - id: forward-to-team
+      label: Recommend the AI bot to the rest of your department
+  next_scene_id: mission-complete
+- id: mission-complete
+  type: terminal
+  title: Mission Complete
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce
+    these defensive habits.

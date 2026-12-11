@@ -1,0 +1,70 @@
+content_schema_version: '0.1'
+id: shoulder-surfing-transit
+version: 1.0.0
+content_license: CC-BY-4.0
+title: Shoulder Surfing in Lounges & Cafés
+description: Protect confidential screens, customer records, and executive calls when
+  working in public cafés, flights, and hotel lobbies.
+estimated_minutes: 4
+learning_objectives:
+- Spot key indicators of shoulder surfing in lounges & cafés
+- Recognize psychological urgency, authority, or trust manipulation
+- Take the verified out-of-band protective and reporting action
+start_scene_id: investigate-evidence
+scenes:
+- id: investigate-evidence
+  type: investigation
+  title: Shoulder Surfing in Lounges & Cafés
+  body: Working from an airport café before a flight, a colleague reviews an unredacted
+    customer loan book on a bright wide-angle screen while discussing confidential
+    deal figures on speakerphone.
+  asset_id: shoulder-surfing-transit-evidence
+  interactions:
+  - id: spot-indicators
+    type: hotspot
+    prompt: Select all three warning signs in the evidence below.
+    asset_id: shoulder-surfing-transit-evidence
+    response_required: true
+    hotspots:
+    - id: no-privacy-screen
+      label: Bright wide-angle laptop screen clearly readable from two tables away
+      region:
+        x: 5
+        y: 21
+        width: 90
+        height: 19
+    - id: loud-deal-call
+      label: Discussing confidential client names and figures aloud in public
+      region:
+        x: 5
+        y: 43
+        width: 90
+        height: 20
+    - id: unattended-laptop-bag
+      label: Stepping away to the counter leaving the laptop unlocked on the table
+      region:
+        x: 5
+        y: 66
+        width: 90
+        height: 20
+  - id: choose-safe-action
+    type: single_choice
+    prompt: What is the safest next step?
+    response_required: true
+    options:
+    - id: dim-brightness-only
+      label: Slightly lower screen brightness and keep taking the confidential call
+    - id: ask-stranger-watch
+      label: Ask the friendly person at the next table to watch your laptop while
+        you order
+    - id: work-without-lock
+      label: Leave the screen open since you can still see the table from the counter
+    - id: use-privacy-filter-lock
+      label: Attach a privacy screen filter, move sensitive calls to a private area
+        with headphones, and always lock & carry your laptop when stepping away
+  next_scene_id: mission-complete
+- id: mission-complete
+  type: terminal
+  title: Mission Complete
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce
+    these defensive habits.

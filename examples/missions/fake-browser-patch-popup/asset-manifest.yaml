@@ -1,0 +1,13 @@
+assets:
+- id: fake-browser-patch-popup-evidence
+  path: assets/fake-browser-patch-popup-evidence.svg
+  media_type: image/svg+xml
+  sha256: 24dd88ccdca522a79e95a2f979aa00505e286893b68b9f0ba404a0bdb9c3fa14
+  licence: CC-BY-4.0
+  source: Created as original programmatic SVG vector artwork for the CyberQuest 53-Week
+    Pan-African & Global mission library (fictional organisations only)
+  attribution: CyberQuest by BaitCheck Mission Authoring Team (CC-BY-4.0)
+  alt_text: Web Overlay — 'Your Browser Is Outdated / Fix Clipboard Step' — Spot 'ClickFix'
+    and fake Chrome/Edge/Adobe update overlays that trick users into running PowerShell
+    or trojan installers.
+  decorative: false

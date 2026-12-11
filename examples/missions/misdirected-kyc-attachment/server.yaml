@@ -1,0 +1,39 @@
+mission_id: misdirected-kyc-attachment
+mission_version: 1.0.0
+scoring:
+  max_raw_score: 100
+  normalization: linear_to_100
+  unanswered_policy: zero_for_interaction
+interactions:
+  spot-indicators:
+    response_type: hotspot_ids
+    scoring:
+      mode: hotspot_selection
+      points: 45
+      required_evidence_ids:
+      - external-autocomplete
+      - unencrypted-bulk-pii
+      - over-collection-scope
+      partial_credit:
+        enabled: true
+        points_per_required_item: 15
+    feedback:
+      correct: Well spotted. You identified all three red flags in The Auto-Complete
+        KYC Data Leak.
+      partial: Good start — review all three highlighted evidence cards to make sure
+        you didn't miss a subtle warning sign.
+      incorrect: Inspect each of the three highlighted evidence cards closely — attackers
+        combine technical clues with urgency.
+  choose-safe-action:
+    response_type: option_id
+    scoring:
+      mode: single_correct
+      points: 55
+      correct_option_id: stop-filter-encrypt
+    feedback:
+      correct: 'Correct. Misdirected email is one of the #1 reportable data-protection
+        breaches under NDPA, Kenya DPA, and GDPR. Pause, verify recipients, minimize
+        data, and encrypt.'
+      incorrect: 'Unsafe choice. Correct. Misdirected email is one of the #1 reportable
+        data-protection breaches under NDPA, Kenya DPA, and GDPR. Pause, verify recipients,
+        minimize data, and encrypt.'

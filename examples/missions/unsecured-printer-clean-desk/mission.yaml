@@ -1,0 +1,70 @@
+content_schema_version: '0.1'
+id: unsecured-printer-clean-desk
+version: 1.0.0
+content_license: CC-BY-4.0
+title: The Abandoned Board Pack at the Printer
+description: Maintain clean-desk and secure-print hygiene to protect paper KYC files,
+  board packs, and visitor-visible screens.
+estimated_minutes: 4
+learning_objectives:
+- Spot key indicators of the abandoned board pack at the printer
+- Recognize psychological urgency, authority, or trust manipulation
+- Take the verified out-of-band protective and reporting action
+start_scene_id: investigate-evidence
+scenes:
+- id: investigate-evidence
+  type: investigation
+  title: The Abandoned Board Pack at the Printer
+  body: Walking past the shared corridor printer next to the external visitor lounge,
+    you spot a printed Credit Committee pack with customer IDs sitting in the tray
+    alongside a sticky note with a shared portal password.
+  asset_id: unsecured-printer-clean-desk-evidence
+  interactions:
+  - id: spot-indicators
+    type: hotspot
+    prompt: Select all three warning signs in the evidence below.
+    asset_id: unsecured-printer-clean-desk-evidence
+    response_required: true
+    hotspots:
+    - id: unattended-credit-pack
+      label: Confidential Credit Committee pack left in a visitor-accessible tray
+      region:
+        x: 5
+        y: 21
+        width: 90
+        height: 19
+    - id: sticky-note-password
+      label: Handwritten password stuck to the printer/monitor bezel
+      region:
+        x: 5
+        y: 43
+        width: 90
+        height: 20
+    - id: unlocked-workstation
+      label: Nearby reception screen left unlocked while staff stepped away
+      region:
+        x: 5
+        y: 66
+        width: 90
+        height: 20
+  - id: choose-safe-action
+    type: single_choice
+    prompt: What is the safest next step?
+    response_required: true
+    options:
+    - id: leave-it-alone
+      label: Leave everything untouched so you don't interfere with another department
+    - id: photo-and-post
+      label: Take a photo of the sticky note and post it in a public staff chat
+    - id: toss-regular-bin
+      label: Drop the confidential credit pack into an unshredded regular wastebasket
+    - id: secure-docs-lock-report
+      label: Secure the printout and return it to its owner/shred bin, remove and
+        report the exposed password for immediate rotation, and remind staff to use
+        Badge-Print & Win+L
+  next_scene_id: mission-complete
+- id: mission-complete
+  type: terminal
+  title: Mission Complete
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce
+    these defensive habits.

@@ -1,0 +1,69 @@
+content_schema_version: '0.1'
+id: sharepoint-audit-poisoned-link
+version: 1.0.0
+content_license: CC-BY-4.0
+title: The Poisoned SharePoint Audit File
+description: Spot fake cloud document-sharing notifications exploiting curiosity over
+  'Board Audit' or 'Restructuring' PDFs.
+estimated_minutes: 4
+learning_objectives:
+- Spot key indicators of the poisoned sharepoint audit file
+- Recognize psychological urgency, authority, or trust manipulation
+- Take the verified out-of-band protective and reporting action
+start_scene_id: investigate-evidence
+scenes:
+- id: investigate-evidence
+  type: investigation
+  title: The Poisoned SharePoint Audit File
+  body: You receive a SharePoint share email for `Q4_Audit_&_Salary_Bands.pdf` from
+    an external advisor. Clicking opens a blurred PDF preview demanding your corporate
+    email password.
+  asset_id: sharepoint-audit-poisoned-link-evidence
+  interactions:
+  - id: spot-indicators
+    type: hotspot
+    prompt: Select all three warning signs in the evidence below.
+    asset_id: sharepoint-audit-poisoned-link-evidence
+    response_required: true
+    hotspots:
+    - id: curiosity-bait-filename
+      label: Sensational filename designed to override skepticism
+      region:
+        x: 5
+        y: 21
+        width: 90
+        height: 19
+    - id: third-party-viewer-host
+      label: Link leads to a generic non-SharePoint document viewer
+      region:
+        x: 5
+        y: 43
+        width: 90
+        height: 20
+    - id: password-for-pdf
+      label: Blurred overlay asks for corporate password to 'unblur'
+      region:
+        x: 5
+        y: 66
+        width: 90
+        height: 20
+  - id: choose-safe-action
+    type: single_choice
+    prompt: What is the safest next step?
+    response_required: true
+    options:
+    - id: sign-in-curious
+      label: Enter your corporate password to see if your department is mentioned
+    - id: ask-colleague-open
+      label: Forward the link to a colleague to see if it opens for them
+    - id: check-real-sharepoint
+      label: Close the page without signing in, check your real SharePoint 'Shared
+        with me' list directly, and warn the sender by phone
+    - id: try-old-password
+      label: Try entering an old password just to see if the PDF unblurs
+  next_scene_id: mission-complete
+- id: mission-complete
+  type: terminal
+  title: Mission Complete
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce
+    these defensive habits.

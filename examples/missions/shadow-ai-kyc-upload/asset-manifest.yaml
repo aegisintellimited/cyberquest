@@ -1,0 +1,12 @@
+assets:
+- id: shadow-ai-kyc-upload-evidence
+  path: assets/shadow-ai-kyc-upload-evidence.svg
+  media_type: image/svg+xml
+  sha256: 7ea15580e03cd35d2f85a62f000d300194ab8cd9b799e1cd32eed80a2c5d8fc6
+  licence: CC-BY-4.0
+  source: Created as original programmatic SVG vector artwork for the CyberQuest 53-Week
+    Pan-African & Global mission library (fictional organisations only)
+  attribution: CyberQuest by BaitCheck Mission Authoring Team (CC-BY-4.0)
+  alt_text: Browser Upload — Unapproved Free AI Summarizer — Prevent accidental NDPA/DPA/GDPR
+    data breaches when staff upload confidential spreadsheets to unapproved AI tools.
+  decorative: false

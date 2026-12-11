@@ -1,0 +1,13 @@
+assets:
+- id: escrow-real-estate-hijack-evidence
+  path: assets/escrow-real-estate-hijack-evidence.svg
+  media_type: image/svg+xml
+  sha256: cc344a7d0095b8730e5e8dd8750f45b54f21a5cea341ff5599fcfe8a8e5f8204
+  licence: CC-BY-4.0
+  source: Created as original programmatic SVG vector artwork for the CyberQuest 53-Week
+    Pan-African & Global mission library (fictional organisations only)
+  attribution: CyberQuest by BaitCheck Mission Authoring Team (CC-BY-4.0)
+  alt_text: Closing Thread — 'Updated Escrow Wiring Instructions' — Spot a classic
+    man-in-the-mailbox attack intercepting high-value lease, property, or corporate
+    escrow closing instructions.
+  decorative: false

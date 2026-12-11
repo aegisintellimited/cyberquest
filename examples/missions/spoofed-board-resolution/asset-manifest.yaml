@@ -1,0 +1,13 @@
+assets:
+- id: spoofed-board-resolution-evidence
+  path: assets/spoofed-board-resolution-evidence.svg
+  media_type: image/svg+xml
+  sha256: 64df1d20275d4c223305eb32eb4e0e86aca6b30c74ad93e58ac2e6f50a0c05d8
+  licence: CC-BY-4.0
+  source: Created as original programmatic SVG vector artwork for the CyberQuest 53-Week
+    Pan-African & Global mission library (fictional organisations only)
+  attribution: CyberQuest by BaitCheck Mission Authoring Team (CC-BY-4.0)
+  alt_text: Governance Notice — Urgent Circular Board Resolution — Catch forged internal
+    governance emails claiming an urgent Board resolution approves a new signatory
+    or vendor.
+  decorative: false

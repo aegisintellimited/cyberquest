@@ -1,0 +1,12 @@
+assets:
+- id: compromised-partner-docusign-evidence
+  path: assets/compromised-partner-docusign-evidence.svg
+  media_type: image/svg+xml
+  sha256: 550d90bf9e6a31dc1b2e12636b91d3f431319e98b9f3ba2894f9e02316de1d78
+  licence: CC-BY-4.0
+  source: Created as original programmatic SVG vector artwork for the CyberQuest 53-Week
+    Pan-African & Global mission library (fictional organisations only)
+  attribution: CyberQuest by BaitCheck Mission Authoring Team (CC-BY-4.0)
+  alt_text: DocuSign Review — 'Updated MSA Addendum Ready' — Detect realistic e-signature
+    lures sent from a genuinely hacked partner or vendor email address.
+  decorative: false

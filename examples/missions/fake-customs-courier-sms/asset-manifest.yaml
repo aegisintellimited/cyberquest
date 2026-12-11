@@ -1,0 +1,12 @@
+assets:
+- id: fake-customs-courier-sms-evidence
+  path: assets/fake-customs-courier-sms-evidence.svg
+  media_type: image/svg+xml
+  sha256: a15f1fd1eda277aefe940954ea9e985fef048a3cd8fbcd58e1c222426557a20a
+  licence: CC-BY-4.0
+  source: Created as original programmatic SVG vector artwork for the CyberQuest 53-Week
+    Pan-African & Global mission library (fictional organisations only)
+  attribution: CyberQuest by BaitCheck Mission Authoring Team (CC-BY-4.0)
+  alt_text: SMS Delivery Notice — Customs Hold Fee — Recognize fake DHL/courier delivery-hold
+    SMS links designed to steal corporate card details and login credentials.
+  decorative: false

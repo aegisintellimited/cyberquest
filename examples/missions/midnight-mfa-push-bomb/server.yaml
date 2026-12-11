@@ -1,0 +1,39 @@
+mission_id: midnight-mfa-push-bomb
+mission_version: 1.0.0
+scoring:
+  max_raw_score: 100
+  normalization: linear_to_100
+  unanswered_policy: zero_for_interaction
+interactions:
+  spot-indicators:
+    response_type: hotspot_ids
+    scoring:
+      mode: hotspot_selection
+      points: 45
+      required_evidence_ids:
+      - repeated-uninitiated-push
+      - caller-asks-approve
+      - compromised-password-signal
+      partial_credit:
+        enabled: true
+        points_per_required_item: 15
+    feedback:
+      correct: Well spotted. You identified all three red flags in Midnight Push-Bombing
+        & Fake Helpdesk.
+      partial: Good start — review all three highlighted evidence cards to make sure
+        you didn't miss a subtle warning sign.
+      incorrect: Inspect each of the three highlighted evidence cards closely — attackers
+        combine technical clues with urgency.
+  choose-safe-action:
+    response_type: option_id
+    scoring:
+      mode: single_correct
+      points: 55
+      correct_option_id: deny-reset-report
+    feedback:
+      correct: Correct. Legitimate IT will NEVER ask you to approve an MFA prompt
+        or read a number-matching digit. Deny, change your password, and escalate
+        immediately.
+      incorrect: Unsafe choice. Correct. Legitimate IT will NEVER ask you to approve
+        an MFA prompt or read a number-matching digit. Deny, change your password,
+        and escalate immediately.

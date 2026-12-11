@@ -1,0 +1,38 @@
+mission_id: evil-twin-airport-wifi
+mission_version: 1.0.0
+scoring:
+  max_raw_score: 100
+  normalization: linear_to_100
+  unanswered_policy: zero_for_interaction
+interactions:
+  spot-indicators:
+    response_type: hotspot_ids
+    scoring:
+      mode: hotspot_selection
+      points: 45
+      required_evidence_ids:
+      - open-lookalike-ssid
+      - work-login-captive
+      - root-cert-install
+      partial_credit:
+        enabled: true
+        points_per_required_item: 15
+    feedback:
+      correct: Well spotted. You identified all three red flags in Evil-Twin Airport
+        & Hotel Wi-Fi Trap.
+      partial: Good start — review all three highlighted evidence cards to make sure
+        you didn't miss a subtle warning sign.
+      incorrect: Inspect each of the three highlighted evidence cards closely — attackers
+        combine technical clues with urgency.
+  choose-safe-action:
+    response_type: option_id
+    scoring:
+      mode: single_correct
+      points: 55
+      correct_option_id: use-hotspot-vpn
+    feedback:
+      correct: Correct. Evil-twin hotspots harvest credentials and intercept traffic.
+        Always prefer your mobile hotspot and corporate VPN while traveling.
+      incorrect: Unsafe choice. Correct. Evil-twin hotspots harvest credentials and
+        intercept traffic. Always prefer your mobile hotspot and corporate VPN while
+        traveling.

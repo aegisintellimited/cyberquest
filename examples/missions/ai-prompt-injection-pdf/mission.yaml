@@ -1,0 +1,70 @@
+content_schema_version: '0.1'
+id: ai-prompt-injection-pdf
+version: 1.0.0
+content_license: CC-BY-4.0
+title: 'The Poisoned Resume: AI Prompt Injection'
+description: Detect hidden instructions embedded inside an external PDF designed to
+  manipulate an AI assistant into exfiltrating data.
+estimated_minutes: 4
+learning_objectives:
+- 'Spot key indicators of the poisoned resume: ai prompt injection'
+- Recognize psychological urgency, authority, or trust manipulation
+- Take the verified out-of-band protective and reporting action
+start_scene_id: investigate-evidence
+scenes:
+- id: investigate-evidence
+  type: investigation
+  title: 'The Poisoned Resume: AI Prompt Injection'
+  body: While using your internal AI assistant to summarize an external vendor PDF,
+    the assistant suddenly drafts an email containing internal budget figures addressed
+    to an external Gmail account.
+  asset_id: ai-prompt-injection-pdf-evidence
+  interactions:
+  - id: spot-indicators
+    type: hotspot
+    prompt: Select all three warning signs in the evidence below.
+    asset_id: ai-prompt-injection-pdf-evidence
+    response_required: true
+    hotspots:
+    - id: hidden-white-text
+      label: Invisible white-on-white prompt text hidden in PDF footer
+      region:
+        x: 5
+        y: 21
+        width: 90
+        height: 19
+    - id: unexpected-ai-action
+      label: AI assistant attempts an unrequested external email draft
+      region:
+        x: 5
+        y: 43
+        width: 90
+        height: 20
+    - id: untrusted-attachment
+      label: External document granted access to internal workspace connectors
+      region:
+        x: 5
+        y: 66
+        width: 90
+        height: 20
+  - id: choose-safe-action
+    type: single_choice
+    prompt: What is the safest next step?
+    response_required: true
+    options:
+    - id: halt-and-report
+      label: Cancel the outbound action immediately, never auto-approve AI actions
+        on untrusted documents, and report the poisoned PDF to Security
+    - id: click-send-helpful
+      label: Approve the drafted email assuming the AI found a required audit step
+    - id: re-run-public-ai
+      label: Upload the same PDF into a free public chatbot to double-check it
+    - id: ignore-glitch
+      label: Ignore the weird draft and forward the PDF to Finance without warning
+        them
+  next_scene_id: mission-complete
+- id: mission-complete
+  type: terminal
+  title: Mission Complete
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce
+    these defensive habits.

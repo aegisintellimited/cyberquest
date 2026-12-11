@@ -1,0 +1,70 @@
+content_schema_version: '0.1'
+id: shadow-ai-kyc-upload
+version: 1.0.0
+content_license: CC-BY-4.0
+title: Shadow AI & The Customer KYC Sheet
+description: Prevent accidental NDPA/DPA/GDPR data breaches when staff upload confidential
+  spreadsheets to unapproved AI tools.
+estimated_minutes: 4
+learning_objectives:
+- Spot key indicators of shadow ai & the customer kyc sheet
+- Recognize psychological urgency, authority, or trust manipulation
+- Take the verified out-of-band protective and reporting action
+start_scene_id: investigate-evidence
+scenes:
+- id: investigate-evidence
+  type: investigation
+  title: Shadow AI & The Customer KYC Sheet
+  body: Short on time before a review, a teammate prepares to upload `Q4_Customer_KYC_LoanBook.xlsx`
+    (containing names, national IDs, and balances) into a free public AI spreadsheet
+    summarizer.
+  asset_id: shadow-ai-kyc-upload-evidence
+  interactions:
+  - id: spot-indicators
+    type: hotspot
+    prompt: Select all three warning signs in the evidence below.
+    asset_id: shadow-ai-kyc-upload-evidence
+    response_required: true
+    hotspots:
+    - id: pii-in-file
+      label: Workbook contains regulated customer PII and national IDs
+      region:
+        x: 5
+        y: 21
+        width: 90
+        height: 19
+    - id: free-ai-retention
+      label: Terms allow prompts and uploads to train public AI models
+      region:
+        x: 5
+        y: 43
+        width: 90
+        height: 20
+    - id: unvetted-sso-prompt
+      label: Site asks for corporate password to unlock bulk upload
+      region:
+        x: 5
+        y: 66
+        width: 90
+        height: 20
+  - id: choose-safe-action
+    type: single_choice
+    prompt: What is the safest next step?
+    response_required: true
+    options:
+    - id: upload-and-delete
+      label: Upload the file, copy the summary, and close the browser tab so it disappears
+    - id: remove-names-keep-ids
+      label: Keep national IDs and account numbers in the sheet since customer names
+        were deleted
+    - id: use-personal-account
+      label: Email the workbook to your personal Gmail and run it on your home laptop
+    - id: use-approved-ai
+      label: Cancel the upload, keep customer data inside approved enterprise tools
+        with zero-training agreements, and anonymize before analysis
+  next_scene_id: mission-complete
+- id: mission-complete
+  type: terminal
+  title: Mission Complete
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce
+    these defensive habits.

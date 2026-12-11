@@ -1,0 +1,12 @@
+assets:
+- id: fake-enterprise-copilot-login-evidence
+  path: assets/fake-enterprise-copilot-login-evidence.svg
+  media_type: image/svg+xml
+  sha256: 4ba1a7e6efaf1b09f59309851356e6bef877e7d99ac1ea52303f79f133894e4e
+  licence: CC-BY-4.0
+  source: Created as original programmatic SVG vector artwork for the CyberQuest 53-Week
+    Pan-African & Global mission library (fictional organisations only)
+  attribution: CyberQuest by BaitCheck Mission Authoring Team (CC-BY-4.0)
+  alt_text: Inbox Alert — Claim Your Enterprise AI Copilot Seat — Spot a credential
+    harvester posing as an internal IT rollout of an enterprise AI productivity license.
+  decorative: false

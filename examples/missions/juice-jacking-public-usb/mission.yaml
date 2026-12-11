@@ -1,0 +1,69 @@
+content_schema_version: '0.1'
+id: juice-jacking-public-usb
+version: 1.0.0
+content_license: CC-BY-4.0
+title: Public USB Charging & Loaner Cable Risk
+description: Prevent mobile device data theft and unauthorized pairing at public USB
+  charging kiosks and shared cables.
+estimated_minutes: 4
+learning_objectives:
+- Spot key indicators of public usb charging & loaner cable risk
+- Recognize psychological urgency, authority, or trust manipulation
+- Take the verified out-of-band protective and reporting action
+start_scene_id: investigate-evidence
+scenes:
+- id: investigate-evidence
+  type: investigation
+  title: Public USB Charging & Loaner Cable Risk
+  body: 'At 4% battery in a busy terminal, you plug your corporate phone into a built-in
+    public USB wall socket. Your screen immediately pops up: ''Trust This Computer?
+    Allow access to photos and data?'''
+  asset_id: juice-jacking-public-usb-evidence
+  interactions:
+  - id: spot-indicators
+    type: hotspot
+    prompt: Select all three warning signs in the evidence below.
+    asset_id: juice-jacking-public-usb-evidence
+    response_required: true
+    hotspots:
+    - id: trust-computer-popup
+      label: A power-only outlet should NEVER ask to 'Trust This Computer'
+      region:
+        x: 5
+        y: 21
+        width: 90
+        height: 19
+    - id: direct-usb-data-pins
+      label: Standard USB ports carry both power and active data lines
+      region:
+        x: 5
+        y: 43
+        width: 90
+        height: 20
+    - id: work-data-on-phone
+      label: Phone holds corporate email, authenticator tokens, and files
+      region:
+        x: 5
+        y: 66
+        width: 90
+        height: 20
+  - id: choose-safe-action
+    type: single_choice
+    prompt: What is the safest next step?
+    response_required: true
+    options:
+    - id: tap-trust-fast
+      label: Tap Trust so the phone starts fast-charging
+    - id: leave-plugged-unlocked
+      label: Leave the phone unlocked and plugged in while you grab coffee
+    - id: borrow-random-cable
+      label: Borrow an unlabeled USB cable left on the charging counter
+    - id: unplug-use-ac-powerbank
+      label: Tap Don't Trust and unplug immediately; charge using your own AC wall
+        adapter, personal power bank, or a USB data blocker
+  next_scene_id: mission-complete
+- id: mission-complete
+  type: terminal
+  title: Mission Complete
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce
+    these defensive habits.

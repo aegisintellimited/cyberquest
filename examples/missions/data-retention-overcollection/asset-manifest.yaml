@@ -1,0 +1,13 @@
+assets:
+- id: data-retention-overcollection-evidence
+  path: assets/data-retention-overcollection-evidence.svg
+  media_type: image/svg+xml
+  sha256: ce03ca6762d20c840de437905a64ea429ea5ab276b9ce5d1d226d5b99c87406e
+  licence: CC-BY-4.0
+  source: Created as original programmatic SVG vector artwork for the CyberQuest 53-Week
+    Pan-African & Global mission library (fictional organisations only)
+  attribution: CyberQuest by BaitCheck Mission Authoring Team (CC-BY-4.0)
+  alt_text: Product Form Review — New Event & Onboarding Sign-Up — Apply NDPA, Kenya
+    DPA, POPIA, and GDPR privacy-by-design rules when collecting or storing customer
+    personal data.
+  decorative: false

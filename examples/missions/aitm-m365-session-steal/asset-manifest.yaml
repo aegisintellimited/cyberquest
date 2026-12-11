@@ -1,0 +1,12 @@
+assets:
+- id: aitm-m365-session-steal-evidence
+  path: assets/aitm-m365-session-steal-evidence.svg
+  media_type: image/svg+xml
+  sha256: f53fd9153e27570dbdfa9f9bdef55c75d11ee693e86b6d4f3780624bbfd14b7f
+  licence: CC-BY-4.0
+  source: Created as original programmatic SVG vector artwork for the CyberQuest 53-Week
+    Pan-African & Global mission library (fictional organisations only)
+  attribution: CyberQuest by BaitCheck Mission Authoring Team (CC-BY-4.0)
+  alt_text: Browser Window — Pixel-Perfect Microsoft 365 Clone — Identify Adversary-in-the-Middle
+    (AiTM) phishing pages that mirror Microsoft 365 logins and steal live MFA cookies.
+  decorative: false

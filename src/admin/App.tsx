@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
+  BarChart3,
   ExternalLink,
   Flag,
   LayoutDashboard,
@@ -16,18 +17,20 @@ import {
 } from 'lucide-react';
 import { ApiError, apiRequest, setAdminToken } from './api';
 import { AuthFlows } from './components/AuthFlows';
+import { BenchmarksView } from './components/BenchmarksView';
 import { CampaignsView } from './components/CampaignsView';
 import { OverviewView } from './components/OverviewView';
 import { PeopleView } from './components/PeopleView';
 import { SettingsView } from './components/SettingsView';
 import type { AdminUser, AuthStatus } from './types';
 
-type NavTab = 'overview' | 'people' | 'campaigns' | 'settings';
+type NavTab = 'overview' | 'people' | 'campaigns' | 'benchmarks' | 'settings';
 
 const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'people', label: 'People', icon: Users },
   { id: 'campaigns', label: 'Campaigns', icon: Flag },
+  { id: 'benchmarks', label: 'Ecosystem Benchmarks', icon: BarChart3 },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
@@ -171,6 +174,7 @@ export const App: React.FC = () => {
     overview: 'Overview',
     people: 'People & Invitations',
     campaigns: 'Campaigns & Reporting',
+    benchmarks: 'Ecosystem Benchmarks',
     settings: 'Settings',
   };
 
@@ -312,6 +316,7 @@ export const App: React.FC = () => {
           {activeTab === 'overview' && <OverviewView onNavigate={handleNavigate} />}
           {activeTab === 'people' && <PeopleView />}
           {activeTab === 'campaigns' && <CampaignsView />}
+          {activeTab === 'benchmarks' && <BenchmarksView />}
           {activeTab === 'settings' && (
             <SettingsView initialSubTab={settingsSubTab} currentAdmin={status.admin} />
           )}

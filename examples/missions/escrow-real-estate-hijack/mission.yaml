@@ -1,0 +1,69 @@
+content_schema_version: '0.1'
+id: escrow-real-estate-hijack
+version: 1.0.0
+content_license: CC-BY-4.0
+title: Hijacked Property & Escrow Closing Thread
+description: Spot a classic man-in-the-mailbox attack intercepting high-value lease,
+  property, or corporate escrow closing instructions.
+estimated_minutes: 4
+learning_objectives:
+- Spot key indicators of hijacked property & escrow closing thread
+- Recognize psychological urgency, authority, or trust manipulation
+- Take the verified out-of-band protective and reporting action
+start_scene_id: investigate-evidence
+scenes:
+- id: investigate-evidence
+  type: investigation
+  title: Hijacked Property & Escrow Closing Thread
+  body: On closing morning for a new branch office lease, an email in the solicitor's
+    thread announces 'updated escrow account instructions' due to a clearing bank
+    maintenance window.
+  asset_id: escrow-real-estate-hijack-evidence
+  interactions:
+  - id: spot-indicators
+    type: hotspot
+    prompt: Select all three warning signs in the evidence below.
+    asset_id: escrow-real-estate-hijack-evidence
+    response_required: true
+    hotspots:
+    - id: closing-day-swap
+      label: Account details changed on the exact morning of closing
+      region:
+        x: 5
+        y: 21
+        width: 90
+        height: 19
+    - id: lookalike-law-firm
+      label: Law firm domain swaps one letter ('l' to 'i')
+      region:
+        x: 5
+        y: 43
+        width: 90
+        height: 20
+    - id: phone-number-changed
+      label: Signature block phone number differs from earlier emails
+      region:
+        x: 5
+        y: 66
+        width: 90
+        height: 20
+  - id: choose-safe-action
+    type: single_choice
+    prompt: What is the safest next step?
+    response_required: true
+    options:
+    - id: call-number-in-email
+      label: Call the mobile number at the bottom of the new email to double-check
+    - id: wire-before-deadline
+      label: Wire the deposit right away so you don't lose the branch property
+    - id: call-known-solicitor
+      label: Halt the closing payment and verify escrow instructions in person or
+        by calling the solicitor's previously verified office line
+    - id: reply-cc-all
+      label: Hit Reply All asking everyone if the new account is genuine
+  next_scene_id: mission-complete
+- id: mission-complete
+  type: terminal
+  title: Mission Complete
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce
+    these defensive habits.

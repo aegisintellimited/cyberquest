@@ -1,0 +1,12 @@
+assets:
+- id: evil-twin-airport-wifi-evidence
+  path: assets/evil-twin-airport-wifi-evidence.svg
+  media_type: image/svg+xml
+  sha256: 298d3b9c57027fdfee1be6d555c9dcb8ae49931cfd9c185d8c8c7a356629b1b9
+  licence: CC-BY-4.0
+  source: Created as original programmatic SVG vector artwork for the CyberQuest 53-Week
+    Pan-African & Global mission library (fictional organisations only)
+  attribution: CyberQuest by BaitCheck Mission Authoring Team (CC-BY-4.0)
+  alt_text: Wi-Fi Captive Portal — 'Airport_VIP_Free_5G' — Protect corporate credentials
+    and sessions when traveling through airports, lounges, and hotels.
+  decorative: false

@@ -1,0 +1,38 @@
+mission_id: sharepoint-audit-poisoned-link
+mission_version: 1.0.0
+scoring:
+  max_raw_score: 100
+  normalization: linear_to_100
+  unanswered_policy: zero_for_interaction
+interactions:
+  spot-indicators:
+    response_type: hotspot_ids
+    scoring:
+      mode: hotspot_selection
+      points: 45
+      required_evidence_ids:
+      - curiosity-bait-filename
+      - third-party-viewer-host
+      - password-for-pdf
+      partial_credit:
+        enabled: true
+        points_per_required_item: 15
+    feedback:
+      correct: Well spotted. You identified all three red flags in The Poisoned SharePoint
+        Audit File.
+      partial: Good start — review all three highlighted evidence cards to make sure
+        you didn't miss a subtle warning sign.
+      incorrect: Inspect each of the three highlighted evidence cards closely — attackers
+        combine technical clues with urgency.
+  choose-safe-action:
+    response_type: option_id
+    scoring:
+      mode: single_correct
+      points: 55
+      correct_option_id: check-real-sharepoint
+    feedback:
+      correct: Correct. Genuine SharePoint files open inside your existing signed-in
+        corporate tenant domain — never on an external 'viewer' asking for your password.
+      incorrect: Unsafe choice. Correct. Genuine SharePoint files open inside your
+        existing signed-in corporate tenant domain — never on an external 'viewer'
+        asking for your password.

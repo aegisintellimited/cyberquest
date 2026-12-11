@@ -1,0 +1,69 @@
+content_schema_version: '0.1'
+id: compromised-partner-docusign
+version: 1.0.0
+content_license: CC-BY-4.0
+title: Compromised Partner DocuSign Envelope
+description: Detect realistic e-signature lures sent from a genuinely hacked partner
+  or vendor email address.
+estimated_minutes: 4
+learning_objectives:
+- Spot key indicators of compromised partner docusign envelope
+- Recognize psychological urgency, authority, or trust manipulation
+- Take the verified out-of-band protective and reporting action
+start_scene_id: investigate-evidence
+scenes:
+- id: investigate-evidence
+  type: investigation
+  title: Compromised Partner DocuSign Envelope
+  body: A real vendor contact sends a DocuSign-branded email asking you to review
+    and sign an unexpected Master Services Agreement addendum. Clicking opens a fake
+    Microsoft login page.
+  asset_id: compromised-partner-docusign-evidence
+  interactions:
+  - id: spot-indicators
+    type: hotspot
+    prompt: Select all three warning signs in the evidence below.
+    asset_id: compromised-partner-docusign-evidence
+    response_required: true
+    hotspots:
+    - id: unexpected-envelope
+      label: No contract addendum was discussed or expected with this vendor
+      region:
+        x: 5
+        y: 21
+        width: 90
+        height: 19
+    - id: non-docusign-url
+      label: Review Document button routes through an unfamiliar redirector
+      region:
+        x: 5
+        y: 43
+        width: 90
+        height: 20
+    - id: m365-password-for-esign
+      label: DocuSign link asks for your Microsoft 365 email password
+      region:
+        x: 5
+        y: 66
+        width: 90
+        height: 20
+  - id: choose-safe-action
+    type: single_choice
+    prompt: What is the safest next step?
+    response_required: true
+    options:
+    - id: verify-vendor-phone
+      label: Close the link, report the email to InfoSec, and call the vendor contact
+        to warn them their mailbox may be compromised
+    - id: trust-real-sender
+      label: Sign in because the email genuinely came from your vendor's real address
+    - id: reply-asking-valid
+      label: Reply by email asking 'Did you mean to send this?'
+    - id: download-and-sign
+      label: Enter credentials quickly so you don't delay Legal
+  next_scene_id: mission-complete
+- id: mission-complete
+  type: terminal
+  title: Mission Complete
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce
+    these defensive habits.

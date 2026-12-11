@@ -1,0 +1,13 @@
+assets:
+- id: tailgating-restricted-floor-evidence
+  path: assets/tailgating-restricted-floor-evidence.svg
+  media_type: image/svg+xml
+  sha256: 72621b42bcb0c22e40b01477e4d3c15bcd6469d6b5680e9ec24b7e7451b27a84
+  licence: CC-BY-4.0
+  source: Created as original programmatic SVG vector artwork for the CyberQuest 53-Week
+    Pan-African & Global mission library (fictional organisations only)
+  attribution: CyberQuest by BaitCheck Mission Authoring Team (CC-BY-4.0)
+  alt_text: Badge Door — Restricted Operations & Server Floor — Handle polite social
+    engineering at badge-controlled doors, server rooms, and treasury floors without
+    being rude or unsafe.
+  decorative: false

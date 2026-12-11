@@ -1,0 +1,70 @@
+content_schema_version: '0.1'
+id: data-retention-overcollection
+version: 1.0.0
+content_license: CC-BY-4.0
+title: Consent & Data Minimization Check
+description: Apply NDPA, Kenya DPA, POPIA, and GDPR privacy-by-design rules when collecting
+  or storing customer personal data.
+estimated_minutes: 4
+learning_objectives:
+- Spot key indicators of consent & data minimization check
+- Recognize psychological urgency, authority, or trust manipulation
+- Take the verified out-of-band protective and reporting action
+start_scene_id: investigate-evidence
+scenes:
+- id: investigate-evidence
+  type: investigation
+  title: Consent & Data Minimization Check
+  body: Before launching a customer webinar registration form, you notice it asks
+    for Full National ID, Date of Birth, and Home Address, stores exports indefinitely
+    in a shared folder, and has a pre-ticked third-party sharing box.
+  asset_id: data-retention-overcollection-evidence
+  interactions:
+  - id: spot-indicators
+    type: hotspot
+    prompt: Select all three warning signs in the evidence below.
+    asset_id: data-retention-overcollection-evidence
+    response_required: true
+    hotspots:
+    - id: excessive-fields
+      label: Collecting National ID & Home Address for a free webinar
+      region:
+        x: 5
+        y: 21
+        width: 90
+        height: 19
+    - id: pre-ticked-consent
+      label: Consent checkbox for third-party marketing is pre-ticked
+      region:
+        x: 5
+        y: 43
+        width: 90
+        height: 20
+    - id: no-retention-limit
+      label: No deletion schedule; CSV stored indefinitely in open shared drive
+      region:
+        x: 5
+        y: 66
+        width: 90
+        height: 20
+  - id: choose-safe-action
+    type: single_choice
+    prompt: What is the safest next step?
+    response_required: true
+    options:
+    - id: minimize-consent-retention
+      label: Strip unnecessary fields down to Name & Email, remove pre-ticked consent
+        boxes, and set an automatic retention/deletion schedule with DPO sign-off
+    - id: collect-just-in-case
+      label: Collect National IDs anyway because Sales might find them useful next
+        year
+    - id: keep-preticked
+      label: Leave third-party marketing pre-ticked to boost conversion rates
+    - id: store-public-drive
+      label: Save the raw attendee CSV in an all-staff shared folder permanently
+  next_scene_id: mission-complete
+- id: mission-complete
+  type: terminal
+  title: Mission Complete
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce
+    these defensive habits.

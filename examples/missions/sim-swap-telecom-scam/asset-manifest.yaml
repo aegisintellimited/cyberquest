@@ -1,0 +1,12 @@
+assets:
+- id: sim-swap-telecom-scam-evidence
+  path: assets/sim-swap-telecom-scam-evidence.svg
+  media_type: image/svg+xml
+  sha256: 9a9449883ab0f46b957555fa1d43d328967ed7d72e6bff43683a15965dd32fd8
+  licence: CC-BY-4.0
+  source: Created as original programmatic SVG vector artwork for the CyberQuest 53-Week
+    Pan-African & Global mission library (fictional organisations only)
+  attribution: CyberQuest by BaitCheck Mission Authoring Team (CC-BY-4.0)
+  alt_text: Phone Status & SMS — Unexpected SIM Swap Alert — Recognize early warning
+    signs of a SIM-swap attack targeting SMS OTPs for banking and executive accounts.
+  decorative: false

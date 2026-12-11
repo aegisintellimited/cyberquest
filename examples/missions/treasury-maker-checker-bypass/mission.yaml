@@ -1,0 +1,69 @@
+content_schema_version: '0.1'
+id: treasury-maker-checker-bypass
+version: 1.0.0
+content_license: CC-BY-4.0
+title: Maker-Checker Bypass Under Pressure
+description: Resist internal or impersonated social engineering pressuring you to
+  share a second-authorizer token or skip dual control.
+estimated_minutes: 4
+learning_objectives:
+- Spot key indicators of maker-checker bypass under pressure
+- Recognize psychological urgency, authority, or trust manipulation
+- Take the verified out-of-band protective and reporting action
+start_scene_id: investigate-evidence
+scenes:
+- id: investigate-evidence
+  type: investigation
+  title: Maker-Checker Bypass Under Pressure
+  body: Ten minutes before clearing cutoff, a message asks you to share your hardware
+    token OTP or approve an unreviewed batch because the usual authorizer is stuck
+    in traffic.
+  asset_id: treasury-maker-checker-bypass-evidence
+  interactions:
+  - id: spot-indicators
+    type: hotspot
+    prompt: Select all three warning signs in the evidence below.
+    asset_id: treasury-maker-checker-bypass-evidence
+    response_required: true
+    hotspots:
+    - id: token-sharing-ask
+      label: Explicit request to read out or send a personal authorizer OTP
+      region:
+        x: 5
+        y: 21
+        width: 90
+        height: 19
+    - id: unreviewed-batch
+      label: Batch contains an unfamiliar beneficiary not on the daily schedule
+      region:
+        x: 5
+        y: 43
+        width: 90
+        height: 20
+    - id: cutoff-panic
+      label: 10-minute clearing deadline used to rush blind approval
+      region:
+        x: 5
+        y: 66
+        width: 90
+        height: 20
+  - id: choose-safe-action
+    type: single_choice
+    prompt: What is the safest next step?
+    response_required: true
+    options:
+    - id: share-otp-once
+      label: Share the token code just this once to avoid missing clearing cutoff
+    - id: refuse-enforce-dual-control
+      label: Never share your personal token or approve unverified batches; escalate
+        to the designated backup authorizer through formal Treasury procedure
+    - id: approve-without-review
+      label: Click Approve quickly and plan to review the batch tomorrow morning
+    - id: lend-hardware-token
+      label: Hand your hardware token to a junior analyst at your desk
+  next_scene_id: mission-complete
+- id: mission-complete
+  type: terminal
+  title: Mission Complete
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce
+    these defensive habits.

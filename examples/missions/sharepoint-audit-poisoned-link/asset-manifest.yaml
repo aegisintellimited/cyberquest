@@ -1,0 +1,12 @@
+assets:
+- id: sharepoint-audit-poisoned-link-evidence
+  path: assets/sharepoint-audit-poisoned-link-evidence.svg
+  media_type: image/svg+xml
+  sha256: 328cccd43da28778d3fc06391b4968bec6faa5d59a14af6b9763cf00a731cd8a
+  licence: CC-BY-4.0
+  source: Created as original programmatic SVG vector artwork for the CyberQuest 53-Week
+    Pan-African & Global mission library (fictional organisations only)
+  attribution: CyberQuest by BaitCheck Mission Authoring Team (CC-BY-4.0)
+  alt_text: SharePoint Alert — 'Q4_Audit_&_Salary_Bands.pdf' — Spot fake cloud document-sharing
+    notifications exploiting curiosity over 'Board Audit' or 'Restructuring' PDFs.
+  decorative: false

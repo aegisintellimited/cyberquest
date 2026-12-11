@@ -1,0 +1,69 @@
+content_schema_version: '0.1'
+id: thirteenth-month-bonus-lure
+version: 1.0.0
+content_license: CC-BY-4.0
+title: 13th-Month Bonus & Tax Relief Bait
+description: Recognize seasonal HR compensation and tax-rebate phishing timed right
+  before year-end payouts.
+estimated_minutes: 4
+learning_objectives:
+- Spot key indicators of 13th-month bonus & tax relief bait
+- Recognize psychological urgency, authority, or trust manipulation
+- Take the verified out-of-band protective and reporting action
+start_scene_id: investigate-evidence
+scenes:
+- id: investigate-evidence
+  type: investigation
+  title: 13th-Month Bonus & Tax Relief Bait
+  body: Two days before December payroll closes, an email invites staff to view their
+    confidential 13th-month bonus tier and claim an extra tax relief credit by signing
+    into an external HR link.
+  asset_id: thirteenth-month-bonus-lure-evidence
+  interactions:
+  - id: spot-indicators
+    type: hotspot
+    prompt: Select all three warning signs in the evidence below.
+    asset_id: thirteenth-month-bonus-lure-evidence
+    response_required: true
+    hotspots:
+    - id: seasonal-emotion-hook
+      label: Timed right before December payroll when bonus anticipation peaks
+      region:
+        x: 5
+        y: 21
+        width: 90
+        height: 19
+    - id: external-hr-domain
+      label: Link points outside your company's verified HRIS domain
+      region:
+        x: 5
+        y: 43
+        width: 90
+        height: 20
+    - id: requests-bank-plus-pw
+      label: Landing page asks for both corporate password and salary account PIN
+      region:
+        x: 5
+        y: 66
+        width: 90
+        height: 20
+  - id: choose-safe-action
+    type: single_choice
+    prompt: What is the safest next step?
+    response_required: true
+    options:
+    - id: click-check-bonus
+      label: Sign in quickly to check your bonus percentage before 3 PM
+    - id: ask-hr-by-reply
+      label: Reply to the email asking why your bonus needs verification
+    - id: share-with-colleagues
+      label: Forward the link to teammates who haven't seen their bonus yet
+    - id: check-hris-bookmark
+      label: Ignore the email link, open your official HRIS portal via your saved
+        bookmark to check notices, and report the phish
+  next_scene_id: mission-complete
+- id: mission-complete
+  type: terminal
+  title: Mission Complete
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce
+    these defensive habits.

@@ -1,0 +1,39 @@
+mission_id: compromised-partner-docusign
+mission_version: 1.0.0
+scoring:
+  max_raw_score: 100
+  normalization: linear_to_100
+  unanswered_policy: zero_for_interaction
+interactions:
+  spot-indicators:
+    response_type: hotspot_ids
+    scoring:
+      mode: hotspot_selection
+      points: 45
+      required_evidence_ids:
+      - unexpected-envelope
+      - non-docusign-url
+      - m365-password-for-esign
+      partial_credit:
+        enabled: true
+        points_per_required_item: 15
+    feedback:
+      correct: Well spotted. You identified all three red flags in Compromised Partner
+        DocuSign Envelope.
+      partial: Good start — review all three highlighted evidence cards to make sure
+        you didn't miss a subtle warning sign.
+      incorrect: Inspect each of the three highlighted evidence cards closely — attackers
+        combine technical clues with urgency.
+  choose-safe-action:
+    response_type: option_id
+    scoring:
+      mode: single_correct
+      points: 55
+      correct_option_id: verify-vendor-phone
+    feedback:
+      correct: Correct. Compromised partner accounts are one of the highest-success
+        phishing vectors. Always verify unexpected e-signatures via phone and official
+        domains.
+      incorrect: Unsafe choice. Correct. Compromised partner accounts are one of the
+        highest-success phishing vectors. Always verify unexpected e-signatures via
+        phone and official domains.

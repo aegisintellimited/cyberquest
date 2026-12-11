@@ -2193,6 +2193,331 @@ export function createOperatorRouter() {
     });
   });
 
+  function round1(n) {
+    return Math.round(Number(n || 0) * 10) / 10;
+  }
+
+  function percentile(sortedAsc, p) {
+    if (!sortedAsc.length) return 0;
+    const idx = (sortedAsc.length - 1) * p;
+    const lo = Math.floor(idx);
+    const hi = Math.ceil(idx);
+    if (lo === hi) return round1(sortedAsc[lo]);
+    return round1(sortedAsc[lo] + (sortedAsc[hi] - sortedAsc[lo]) * (idx - lo));
+  }
+
+  function isoWeekKey(isoString) {
+    const d = new Date(isoString);
+    if (Number.isNaN(d.getTime())) return null;
+    const utc = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+    const dayNum = utc.getUTCDay() || 7;
+    utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil(((utc - yearStart) / 86400000 + 1) / 7);
+    return `${utc.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+  }
+
+  function buildEcosystemBenchmarks(db) {
+    const catalog = listPublicMissions();
+    const missionMap = new Map(catalog.map((m) => [m.id, m]));
+
+    const orgsActive = Number(
+      db
+        .prepare(
+          `SELECT COUNT(DISTINCT organisation_id) AS c
+           FROM participants
+           WHERE status = 'active'`
+        )
+        .get()?.c || 0
+    );
+    const totalOrgs = Number(
+      db.prepare('SELECT COUNT(*) AS c FROM organisations').get()?.c || 0
+    );
+    const activeParticipants = Number(
+      db.prepare("SELECT COUNT(*) AS c FROM participants WHERE status = 'active'").get()?.c || 0
+    );
+    const claimedParticipants = Number(
+      db
+        .prepare(
+          `SELECT COUNT(DISTINCT p.participant_id) AS c
+           FROM participants p
+           JOIN participant_identities pi ON pi.participant_id = p.participant_id
+           WHERE p.status = 'active'`
+        )
+        .get()?.c || 0
+    );
+    const totalCampaigns = Number(
+      db.prepare("SELECT COUNT(*) AS c FROM campaigns WHERE status != 'archived'").get()?.c || 0
+    );
+    const totalAssignments = Number(
+      db.prepare('SELECT COUNT(*) AS c FROM mission_assignments').get()?.c || 0
+    );
+    const completedAssignments = Number(
+      db
+        .prepare("SELECT COUNT(*) AS c FROM mission_assignments WHERE status = 'completed'")
+        .get()?.c || 0
+    );
+
+    const completedAttempts = db
+      .prepare(
+        `SELECT a.mission_id, a.normalized_score, a.created_at, a.completed_at,
+                p.organisation_id, p.department
+         FROM attempts a
+         LEFT JOIN participants p ON p.participant_id = a.participant_id
+         WHERE a.status = 'completed' AND COALESCE(a.mode, 'official') = 'official'`
+      )
+      .all();
+
+    const scores = completedAttempts
+      .map((a) => Number(a.normalized_score || 0))
+      .sort((x, y) => x - y);
+    const totalCompleted = scores.length;
+    const avgScore =
+      totalCompleted > 0
+        ? round1(scores.reduce((acc, v) => acc + v, 0) / totalCompleted)
+        : 0;
+    const passCount = scores.filter((s) => s >= 70).length;
+    const passRatePct = totalCompleted > 0 ? round1((passCount / totalCompleted) * 100) : 0;
+
+    let durSum = 0;
+    let durCount = 0;
+    for (const a of completedAttempts) {
+      if (a.created_at && a.completed_at) {
+        const secs = (new Date(a.completed_at).getTime() - new Date(a.created_at).getTime()) / 1000;
+        if (Number.isFinite(secs) && secs >= 1 && secs <= 3600) {
+          durSum += secs;
+          durCount += 1;
+        }
+      }
+    }
+
+    const bandsDef = [
+      { key: 'critical', label: 'Needs Urgent Coaching (<50%)', min: 0, max: 49.999 },
+      { key: 'developing', label: 'Developing (50–69%)', min: 50, max: 69.999 },
+      { key: 'proficient', label: 'Proficient (70–84%)', min: 70, max: 84.999 },
+      { key: 'resilient', label: 'Resilient (85–100%)', min: 85, max: 100.001 },
+    ];
+    const scoreBands = bandsDef.map((b) => {
+      const count = scores.filter((s) => s >= b.min && s <= b.max).length;
+      return {
+        key: b.key,
+        label: b.label,
+        count,
+        pct: totalCompleted > 0 ? round1((count / totalCompleted) * 100) : 0,
+      };
+    });
+
+    // Strictly anonymized per-org rollups (never exposing organisation_id or name)
+    const orgScoresMap = new Map();
+    for (const a of completedAttempts) {
+      if (!a.organisation_id) continue;
+      if (!orgScoresMap.has(a.organisation_id)) {
+        orgScoresMap.set(a.organisation_id, { sum: 0, count: 0 });
+      }
+      const entry = orgScoresMap.get(a.organisation_id);
+      entry.sum += Number(a.normalized_score || 0);
+      entry.count += 1;
+    }
+    const orgAvgScores = [...orgScoresMap.values()]
+      .map((v) => v.sum / v.count)
+      .sort((x, y) => x - y);
+
+    const orgAssignRows = db
+      .prepare(
+        `SELECT c.organisation_id,
+                COUNT(*) AS total_a,
+                SUM(CASE WHEN ma.status = 'completed' THEN 1 ELSE 0 END) AS done_a
+         FROM mission_assignments ma
+         JOIN campaigns c ON c.campaign_id = ma.campaign_id
+         GROUP BY c.organisation_id`
+      )
+      .all();
+    const orgCompletionRates = orgAssignRows
+      .filter((r) => Number(r.total_a || 0) > 0)
+      .map((r) => (Number(r.done_a || 0) / Number(r.total_a)) * 100)
+      .sort((x, y) => x - y);
+
+    const MIN_K_ORGS = 3;
+    const kMet = orgAvgScores.length >= MIN_K_ORGS;
+    const organisationQuartiles = {
+      k_anonymity_met: kMet,
+      min_orgs_required: MIN_K_ORGS,
+      organisations_measured: orgAvgScores.length,
+      top_quartile_avg_score: kMet ? percentile(orgAvgScores, 0.75) : null,
+      median_org_avg_score: kMet ? percentile(orgAvgScores, 0.5) : null,
+      bottom_quartile_avg_score: kMet ? percentile(orgAvgScores, 0.25) : null,
+      median_org_completion_rate_pct:
+        orgCompletionRates.length >= MIN_K_ORGS ? percentile(orgCompletionRates, 0.5) : null,
+    };
+
+    // Mission-level anonymized benchmarks
+    const byMission = new Map();
+    for (const a of completedAttempts) {
+      if (!byMission.has(a.mission_id)) {
+        byMission.set(a.mission_id, { sum: 0, count: 0, pass: 0 });
+      }
+      const m = byMission.get(a.mission_id);
+      const sc = Number(a.normalized_score || 0);
+      m.sum += sc;
+      m.count += 1;
+      if (sc >= 70) m.pass += 1;
+    }
+    const missionBenchmarks = [...byMission.entries()]
+      .map(([missionId, stats]) => {
+        const meta = missionMap.get(missionId);
+        return {
+          mission_id: missionId,
+          title: meta?.title || missionId,
+          difficulty: meta?.difficulty || 'standard',
+          attempts: stats.count,
+          avg_score: round1(stats.sum / stats.count),
+          pass_rate_pct: round1((stats.pass / stats.count) * 100),
+        };
+      })
+      .sort((a, b) => a.avg_score - b.avg_score || b.attempts - a.attempts);
+
+    const hardestMissions = missionBenchmarks.slice(0, 8);
+    const strongestMissions = [...missionBenchmarks]
+      .sort((a, b) => b.avg_score - a.avg_score || b.attempts - a.attempts)
+      .slice(0, 8);
+
+    // Cross-org department benchmarks (only shown when >= 2 orgs AND >= 5 attempts for privacy)
+    const byDept = new Map();
+    for (const a of completedAttempts) {
+      const dept = String(a.department || '').trim();
+      if (!dept) continue;
+      const key = dept.toLowerCase();
+      if (!byDept.has(key)) {
+        byDept.set(key, { label: dept, orgs: new Set(), sum: 0, count: 0, pass: 0 });
+      }
+      const d = byDept.get(key);
+      if (a.organisation_id) d.orgs.add(a.organisation_id);
+      const sc = Number(a.normalized_score || 0);
+      d.sum += sc;
+      d.count += 1;
+      if (sc >= 70) d.pass += 1;
+    }
+    const departmentBenchmarks = [...byDept.values()]
+      .filter((d) => d.orgs.size >= 2 && d.count >= 5)
+      .map((d) => ({
+        department: d.label,
+        attempts: d.count,
+        avg_score: round1(d.sum / d.count),
+        pass_rate_pct: round1((d.pass / d.count) * 100),
+      }))
+      .sort((a, b) => a.avg_score - b.avg_score);
+
+    // Weekly trend (last 12 ISO weeks)
+    const byWeek = new Map();
+    for (const a of completedAttempts) {
+      const wk = isoWeekKey(a.completed_at || a.created_at);
+      if (!wk) continue;
+      if (!byWeek.has(wk)) byWeek.set(wk, { sum: 0, count: 0, pass: 0 });
+      const w = byWeek.get(wk);
+      const sc = Number(a.normalized_score || 0);
+      w.sum += sc;
+      w.count += 1;
+      if (sc >= 70) w.pass += 1;
+    }
+    const weeklyTrends = [...byWeek.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .slice(-12)
+      .map(([week, stats]) => ({
+        week,
+        attempts: stats.count,
+        avg_score: round1(stats.sum / stats.count),
+        pass_rate_pct: round1((stats.pass / stats.count) * 100),
+      }));
+
+    return {
+      generated_at: new Date().toISOString(),
+      privacy_notice:
+        'Strictly anonymized cross-organisation ecosystem metrics. Contains zero PII, zero participant emails, and zero organisation names or identifiers. Organisation quartile bands require at least 3 participating organisations (k-anonymity).',
+      summary: {
+        organisations_total: totalOrgs,
+        organisations_participating: orgsActive,
+        organisations_with_completions: orgAvgScores.length,
+        active_participants: activeParticipants,
+        claimed_participants: claimedParticipants,
+        claim_rate_pct:
+          activeParticipants > 0 ? round1((claimedParticipants / activeParticipants) * 100) : 0,
+        total_campaigns: totalCampaigns,
+        catalog_missions_count: catalog.length,
+        total_assignments: totalAssignments,
+        completed_assignments: completedAssignments,
+        completion_rate_pct:
+          totalAssignments > 0 ? round1((completedAssignments / totalAssignments) * 100) : 0,
+        completed_attempts: totalCompleted,
+        average_score: avgScore,
+        median_score: percentile(scores, 0.5),
+        p25_score: percentile(scores, 0.25),
+        p75_score: percentile(scores, 0.75),
+        p90_score: percentile(scores, 0.9),
+        pass_rate_pct: passRatePct,
+        avg_duration_seconds: durCount > 0 ? Math.round(durSum / durCount) : 0,
+      },
+      score_bands: scoreBands,
+      organisation_quartiles: organisationQuartiles,
+      hardest_missions: hardestMissions,
+      strongest_missions: strongestMissions,
+      mission_benchmarks: missionBenchmarks,
+      department_benchmarks: departmentBenchmarks,
+      weekly_trends: weeklyTrends,
+    };
+  }
+
+  // Strictly anonymized cross-organisation ecosystem benchmarks (Platform Admin only)
+  router.get('/ecosystem-benchmarks', (_req, res) => {
+    const db = getDb();
+    res.json(buildEcosystemBenchmarks(db));
+  });
+
+  router.get('/ecosystem-benchmarks/export.csv', (_req, res) => {
+    const db = getDb();
+    const report = buildEcosystemBenchmarks(db);
+    const rows = [
+      {
+        section: 'SUMMARY',
+        item: 'Participating Organisations',
+        attempts: report.summary.organisations_participating,
+        avg_score: report.summary.average_score,
+        pass_rate_pct: report.summary.pass_rate_pct,
+        notes: `Total learners: ${report.summary.active_participants}; Completion rate: ${report.summary.completion_rate_pct}%`,
+      },
+      {
+        section: 'SUMMARY',
+        item: 'Score Percentiles (p25 / median / p75 / p90)',
+        attempts: report.summary.completed_attempts,
+        avg_score: report.summary.median_score,
+        pass_rate_pct: report.summary.pass_rate_pct,
+        notes: `p25=${report.summary.p25_score}, p50=${report.summary.median_score}, p75=${report.summary.p75_score}, p90=${report.summary.p90_score}`,
+      },
+      ...report.mission_benchmarks.map((m) => ({
+        section: 'MISSION',
+        item: `${m.title} (${m.mission_id})`,
+        attempts: m.attempts,
+        avg_score: m.avg_score,
+        pass_rate_pct: m.pass_rate_pct,
+        notes: `Difficulty: ${m.difficulty}`,
+      })),
+      ...report.weekly_trends.map((w) => ({
+        section: 'WEEKLY_TREND',
+        item: w.week,
+        attempts: w.attempts,
+        avg_score: w.avg_score,
+        pass_rate_pct: w.pass_rate_pct,
+        notes: 'ISO week rollup',
+      })),
+    ];
+    const csv = toCsv(['section', 'item', 'attempts', 'avg_score', 'pass_rate_pct', 'notes'], rows);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="cyberquest-ecosystem-benchmarks-${new Date().toISOString().slice(0, 10)}.csv"`
+    );
+    res.send(csv);
+  });
+
   return router;
 }
 
@@ -2956,13 +3281,11 @@ export function createPlayerRouter() {
     });
   });
 
-  // Learning-first annual leaderboard
+  // Learning-first annual leaderboard (strictly isolated to the authenticated player's organisation)
   router.get('/leaderboard', (req, res) => {
-    const db = getDb();
-    const org = getDefaultOrganisation(db);
     const resolved = resolveParticipantFromRequest(req);
-    const orgId = resolved?.participant?.organisation_id || org?.organisation_id || null;
-    const leaderboard = getAnnualLeaderboard({ organisationId: orgId });
+    const orgId = resolved?.participant?.organisation_id || null;
+    const leaderboard = orgId ? getAnnualLeaderboard({ organisationId: orgId }) : [];
     res.json({
       ranking_rules: [
         'Participation count (official weekly missions with >= 1 answer)',

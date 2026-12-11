@@ -1,0 +1,69 @@
+content_schema_version: '0.1'
+id: misdirected-kyc-attachment
+version: 1.0.0
+content_license: CC-BY-4.0
+title: The Auto-Complete KYC Data Leak
+description: Prevent accidental outbound data breaches caused by email auto-complete
+  and unencrypted bulk customer spreadsheets.
+estimated_minutes: 4
+learning_objectives:
+- Spot key indicators of the auto-complete kyc data leak
+- Recognize psychological urgency, authority, or trust manipulation
+- Take the verified out-of-band protective and reporting action
+start_scene_id: investigate-evidence
+scenes:
+- id: investigate-evidence
+  type: investigation
+  title: The Auto-Complete KYC Data Leak
+  body: 'Rushing at 5:35 PM, you type ''Tunde'' in the To: field and attach `All_Retail_Customers_KYC.xlsx`
+    (unencrypted, 14,000 rows) — about to send it to an external contact with the
+    same first name.'
+  asset_id: misdirected-kyc-attachment-evidence
+  interactions:
+  - id: spot-indicators
+    type: hotspot
+    prompt: Select all three warning signs in the evidence below.
+    asset_id: misdirected-kyc-attachment-evidence
+    response_required: true
+    hotspots:
+    - id: external-autocomplete
+      label: Auto-complete selected 'tunde@external-vendor.com' instead of your colleague
+      region:
+        x: 5
+        y: 21
+        width: 90
+        height: 19
+    - id: unencrypted-bulk-pii
+      label: Raw 14,000-row customer PII file attached without password/encryption
+      region:
+        x: 5
+        y: 43
+        width: 90
+        height: 20
+    - id: over-collection-scope
+      label: Only 12 rows were needed, not the entire retail customer database
+      region:
+        x: 5
+        y: 66
+        width: 90
+        height: 20
+  - id: choose-safe-action
+    type: single_choice
+    prompt: What is the safest next step?
+    response_required: true
+    options:
+    - id: send-recall-later
+      label: Send now and use Outlook Recall later if it goes to the wrong person
+    - id: bcc-instead
+      label: Move the external email to BCC so nobody notices
+    - id: send-full-sheet
+      label: Send the full 14,000-row sheet so the colleague can filter it themselves
+    - id: stop-filter-encrypt
+      label: 'Pause before Send: verify every recipient domain, trim the file to only
+        the 12 required rows, and transfer via your approved encrypted channel'
+  next_scene_id: mission-complete
+- id: mission-complete
+  type: terminal
+  title: Mission Complete
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce
+    these defensive habits.

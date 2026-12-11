@@ -1,0 +1,69 @@
+content_schema_version: '0.1'
+id: emergency-charity-impersonation
+version: 1.0.0
+content_license: CC-BY-4.0
+title: Disaster Relief & CSR Donation Scam
+description: Spot fraudulent emergency relief appeals exploiting employee generosity
+  after major news events or local crises.
+estimated_minutes: 4
+learning_objectives:
+- Spot key indicators of disaster relief & csr donation scam
+- Recognize psychological urgency, authority, or trust manipulation
+- Take the verified out-of-band protective and reporting action
+start_scene_id: investigate-evidence
+scenes:
+- id: investigate-evidence
+  type: investigation
+  title: Disaster Relief & CSR Donation Scam
+  body: Following a major regional flood in the news, an email claiming to be 'Corporate
+    CSR Relief' promises 2x company donation matching if staff contribute via an external
+    link before midnight.
+  asset_id: emergency-charity-impersonation-evidence
+  interactions:
+  - id: spot-indicators
+    type: hotspot
+    prompt: Select all three warning signs in the evidence below.
+    asset_id: emergency-charity-impersonation-evidence
+    response_required: true
+    hotspots:
+    - id: personal-account-recipient
+      label: Donation link routes to an unverified personal wallet/account
+      region:
+        x: 5
+        y: 21
+        width: 90
+        height: 19
+    - id: unannounced-matching
+      label: No official CSR matching campaign is posted on the company intranet
+      region:
+        x: 5
+        y: 43
+        width: 90
+        height: 20
+    - id: emotional-midnight-rush
+      label: Exploits genuine empathy with a midnight matching countdown
+      region:
+        x: 5
+        y: 66
+        width: 90
+        height: 20
+  - id: choose-safe-action
+    type: single_choice
+    prompt: What is the safest next step?
+    response_required: true
+    options:
+    - id: donate-via-email-link
+      label: Donate immediately through the link while the 2x match is active
+    - id: verify-csr-intranet
+      label: Verify official corporate relief drives on your intranet or directly
+        on trusted charity websites, and report spoofed CSR emails
+    - id: share-all-staff-chat
+      label: Blast the payment link across office WhatsApp groups to encourage giving
+    - id: use-corporate-card
+      label: Use a corporate card on the page so you can claim reimbursement
+  next_scene_id: mission-complete
+- id: mission-complete
+  type: terminal
+  title: Mission Complete
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce
+    these defensive habits.

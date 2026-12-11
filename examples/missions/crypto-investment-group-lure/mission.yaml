@@ -1,0 +1,69 @@
+content_schema_version: '0.1'
+id: crypto-investment-group-lure
+version: 1.0.0
+content_license: CC-BY-4.0
+title: VIP FX & Crypto Signal Group Scam
+description: Identify impersonated financial influencers and fake high-yield FX/crypto
+  platforms targeting salaried professionals.
+estimated_minutes: 4
+learning_objectives:
+- Spot key indicators of vip fx & crypto signal group scam
+- Recognize psychological urgency, authority, or trust manipulation
+- Take the verified out-of-band protective and reporting action
+start_scene_id: investigate-evidence
+scenes:
+- id: investigate-evidence
+  type: investigation
+  title: VIP FX & Crypto Signal Group Scam
+  body: You are added to a polished investment group full of glowing testimonials
+    promising 35% monthly FX arbitrage returns, with a link to install a custom trading
+    APK/app.
+  asset_id: crypto-investment-group-lure-evidence
+  interactions:
+  - id: spot-indicators
+    type: hotspot
+    prompt: Select all three warning signs in the evidence below.
+    asset_id: crypto-investment-group-lure-evidence
+    response_required: true
+    hotspots:
+    - id: guaranteed-returns
+      label: Unrealistic 'guaranteed 35% monthly zero-risk' promise
+      region:
+        x: 5
+        y: 21
+        width: 90
+        height: 19
+    - id: sideloaded-app
+      label: Link asks you to sideload an unverified APK outside official app stores
+      region:
+        x: 5
+        y: 43
+        width: 90
+        height: 20
+    - id: bot-testimonials
+      label: Flood of scripted identical screenshots pressuring immediate deposit
+      region:
+        x: 5
+        y: 66
+        width: 90
+        height: 20
+  - id: choose-safe-action
+    type: single_choice
+    prompt: What is the safest next step?
+    response_required: true
+    options:
+    - id: test-small-deposit
+      label: Invest a small amount first to test if withdrawals work
+    - id: install-on-work-phone
+      label: Install the APK on your work phone to watch live signals
+    - id: exit-and-block
+      label: Leave and report the group immediately; never install sideloaded finance
+        apps or reuse work passwords on external investment sites
+    - id: use-work-email
+      label: Register using your corporate email and password
+  next_scene_id: mission-complete
+- id: mission-complete
+  type: terminal
+  title: Mission Complete
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce
+    these defensive habits.

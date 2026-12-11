@@ -1,0 +1,12 @@
+assets:
+- id: juice-jacking-public-usb-evidence
+  path: assets/juice-jacking-public-usb-evidence.svg
+  media_type: image/svg+xml
+  sha256: d395a66f91af2b45bf4d285e7aadebfb711b9c58cfcf5afeb8c429639e99362f
+  licence: CC-BY-4.0
+  source: Created as original programmatic SVG vector artwork for the CyberQuest 53-Week
+    Pan-African & Global mission library (fictional organisations only)
+  attribution: CyberQuest by BaitCheck Mission Authoring Team (CC-BY-4.0)
+  alt_text: Smartphone Prompt — Public Charging Kiosk — Prevent mobile device data
+    theft and unauthorized pairing at public USB charging kiosks and shared cables.
+  decorative: false
