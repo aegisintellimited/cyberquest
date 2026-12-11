@@ -3,8 +3,7 @@ id: compromised-partner-docusign
 version: 1.0.0
 content_license: CC-BY-4.0
 title: Compromised Partner DocuSign Envelope
-description: Detect realistic e-signature lures sent from a genuinely hacked partner
-  or vendor email address.
+description: Detect realistic e-signature lures sent from a genuinely hacked partner or vendor email address.
 estimated_minutes: 4
 learning_objectives:
 - Spot key indicators of compromised partner docusign envelope
@@ -15,9 +14,8 @@ scenes:
 - id: investigate-evidence
   type: investigation
   title: Compromised Partner DocuSign Envelope
-  body: A real vendor contact sends a DocuSign-branded email asking you to review
-    and sign an unexpected Master Services Agreement addendum. Clicking opens a fake
-    Microsoft login page.
+  body: A real vendor contact sends a DocuSign-branded email asking you to review and sign an unexpected
+    Master Services Agreement addendum. Clicking opens a fake Microsoft login page.
   asset_id: compromised-partner-docusign-evidence
   interactions:
   - id: spot-indicators
@@ -53,8 +51,8 @@ scenes:
     response_required: true
     options:
     - id: verify-vendor-phone
-      label: Close the link, report the email to InfoSec, and call the vendor contact
-        to warn them their mailbox may be compromised
+      label: Close the link, report the email to InfoSec, and call the vendor contact to warn them their
+        mailbox may be compromised
     - id: trust-real-sender
       label: Sign in because the email genuinely came from your vendor's real address
     - id: reply-asking-valid
@@ -65,5 +63,7 @@ scenes:
 - id: mission-complete
   type: terminal
   title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce these defensive
+    habits.
+difficulty: standard
+category: Vendor & Invoice Fraud

@@ -3,8 +3,8 @@ id: emergency-charity-impersonation
 version: 1.0.0
 content_license: CC-BY-4.0
 title: Disaster Relief & CSR Donation Scam
-description: Spot fraudulent emergency relief appeals exploiting employee generosity
-  after major news events or local crises.
+description: Spot fraudulent emergency relief appeals exploiting employee generosity after major news
+  events or local crises.
 estimated_minutes: 4
 learning_objectives:
 - Spot key indicators of disaster relief & csr donation scam
@@ -15,9 +15,8 @@ scenes:
 - id: investigate-evidence
   type: investigation
   title: Disaster Relief & CSR Donation Scam
-  body: Following a major regional flood in the news, an email claiming to be 'Corporate
-    CSR Relief' promises 2x company donation matching if staff contribute via an external
-    link before midnight.
+  body: Following a major regional flood in the news, an email claiming to be 'Corporate CSR Relief' promises
+    2x company donation matching if staff contribute via an external link before midnight.
   asset_id: emergency-charity-impersonation-evidence
   interactions:
   - id: spot-indicators
@@ -55,8 +54,8 @@ scenes:
     - id: donate-via-email-link
       label: Donate immediately through the link while the 2x match is active
     - id: verify-csr-intranet
-      label: Verify official corporate relief drives on your intranet or directly
-        on trusted charity websites, and report spoofed CSR emails
+      label: Verify official corporate relief drives on your intranet or directly on trusted charity websites,
+        and report spoofed CSR emails
     - id: share-all-staff-chat
       label: Blast the payment link across office WhatsApp groups to encourage giving
     - id: use-corporate-card
@@ -65,5 +64,7 @@ scenes:
 - id: mission-complete
   type: terminal
   title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce these defensive
+    habits.
+difficulty: beginner
+category: Social Engineering

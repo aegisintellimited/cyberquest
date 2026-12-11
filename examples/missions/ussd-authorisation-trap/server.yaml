@@ -1,43 +1,33 @@
 mission_id: ussd-authorisation-trap
-mission_version: 1.0.0
+mission_version: 2.0.0
 scoring:
   max_raw_score: 100
   normalization: linear_to_100
   unanswered_policy: zero_for_interaction
 interactions:
-  identify-ussd-indicators:
-    response_type: evidence_ids
+  flag-clues:
+    response_type: hotspot_ids
     scoring:
-      mode: all_required
-      points: 45
+      mode: hotspot_selection
+      points: 50
       required_evidence_ids:
-        - panic-sms-countdown
-        - disguised-ussd-transfer-syntax
-        - ussd-pin-authorisation-demand
+      - clue-1
+      - clue-2
       partial_credit:
         enabled: true
-        points_per_required_item: 15
+        points_per_required_item: 25
     feedback:
-      correct: Excellent analysis. The panic countdown, the transfer syntax disguised
-        as a cancellation reference, and the request for your USSD PIN are the
-        exact mechanics of USSD social-engineering fraud.
-      partial: "You identified part of the scam. Look closely at all three elements:
-        the spoofed panic SMS, the transfer amount/account embedded in
-        *774*2*..., and the PIN authorisation prompt."
-      incorrect: Inspect the SMS alert, the structure of the dial string
-        (*774*2*amount*account#), and the PIN demand. Fraudsters rely on victims
-        not reading the digits in the USSD string.
-  choose-ussd-action:
+      correct: Exact catch — you decoded the hidden transfer syntax and the 60-second PIN pressure!
+      partial: You caught one key red flag — inspect both high-risk indicators before acting.
+      incorrect: Look closely at the *737*2*AMOUNT*ACCOUNT# string and the unsolicited caller demanding
+        your PIN.
+  safe-action:
     response_type: option_id
     scoring:
       mode: single_correct
-      points: 55
-      correct_option_id: hang-up-check-official-app
+      points: 50
+      correct_option_id: opt-b
     feedback:
-      correct: Correct. Hanging up and checking your account independently through the
-        official app or published bank helpline completely removes the
-        attacker’s leverage—and reporting the number helps protect colleagues
-        and customers.
-      incorrect: Risky. Dialling attacker-supplied USSD codes—even "just to
-        check"—risks accidental confirmation or locking your own USSD profile,
-        and fraudsters sometimes know partial account details from prior leaks.
+      correct: Correct — hanging up and verifying directly in the official app keeps ₦380,000 safe.
+      incorrect: Dialing any part of that USSD string or moving to a WhatsApp link puts your funds at
+        immediate risk.

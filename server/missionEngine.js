@@ -15,6 +15,9 @@ const FORBIDDEN_PLAYER_KEYS = new Set([
   'correct_answer',
   'correct_option_id',
   'expected_placements',
+  'expected_replies',
+  'expected_verdicts',
+  'expected_order',
   'scoring',
   'score',
   'points',
@@ -147,6 +150,28 @@ export function getMissionTimeLimitSeconds(mission) {
   return Math.max(60, Math.round((Number.isFinite(mins) && mins > 0 ? mins : 5) * 60));
 }
 
+function inferPrimaryMode(mission) {
+  const types = [];
+  for (const sc of mission?.scenes || []) {
+    for (const inter of sc?.interactions || []) {
+      if (inter?.type) types.push(String(inter.type));
+    }
+  }
+  const priority = [
+    'chat_confrontation',
+    'triage_blitz',
+    'sequence_order',
+    'drag_and_drop',
+    'hotspot',
+    'inspect',
+    'single_choice',
+  ];
+  for (const p of priority) {
+    if (types.includes(p)) return p;
+  }
+  return types[0] || 'inspect';
+}
+
 export function listPublicMissions() {
   const catalog = discoverMissions();
   return Array.from(catalog.values()).map((pkg) => ({
@@ -154,6 +179,9 @@ export function listPublicMissions() {
     version: pkg.version,
     title: pkg.mission.title,
     description: pkg.mission.description || '',
+    difficulty: pkg.mission.difficulty || 'standard',
+    category: pkg.mission.category || 'Cyber Resilience',
+    primary_mode: inferPrimaryMode(pkg.mission),
     estimated_minutes: pkg.mission.estimated_minutes || 5,
     time_limit_seconds: getMissionTimeLimitSeconds(pkg.mission),
     learning_objectives: pkg.mission.learning_objectives || [],
@@ -499,6 +527,137 @@ export function evaluateInteraction(serverRules, interactionId, responsePayload,
     };
   }
 
+  if (mode === 'per_turn_best_reply') {
+    const expected = scoring.expected_replies || {};
+    const turnIds = Object.keys(expected);
+    const perTurn = Number(scoring.points_per_turn || 0);
+    const maxPoints = turnIds.length * perTurn;
+    const submitted = responsePayload?.turn_choices;
+    if (!submitted || typeof submitted !== 'object' || Array.isArray(submitted)) {
+      throw Object.assign(new Error('turn_choices must be an object mapping turn IDs to reply IDs'), {
+        statusCode: 400,
+      });
+    }
+    if (interactionDef && Array.isArray(interactionDef.turns)) {
+      const validMap = new Map(
+        interactionDef.turns.map((t) => [String(t.id), new Set((t.replies || []).map((r) => String(r.id)))])
+      );
+      for (const [tid, rid] of Object.entries(submitted)) {
+        const replies = validMap.get(String(tid));
+        if (!replies) {
+          throw Object.assign(new Error(`Unknown chat turn identifier: '${tid}'`), { statusCode: 400 });
+        }
+        if (!replies.has(String(rid))) {
+          throw Object.assign(new Error(`Unknown reply identifier '${rid}' for turn '${tid}'`), {
+            statusCode: 400,
+          });
+        }
+      }
+    }
+    let correctCount = 0;
+    for (const tid of turnIds) {
+      if (String(submitted[tid] || '') === String(expected[tid])) correctCount += 1;
+    }
+    const awarded = correctCount * perTurn;
+    const outcome =
+      correctCount === turnIds.length && turnIds.length > 0
+        ? 'correct'
+        : correctCount > 0
+        ? 'partial'
+        : 'incorrect';
+    const fb =
+      outcome === 'correct'
+        ? feedback.all_correct || feedback.correct || 'Excellent handling of every social-engineering pressure tactic.'
+        : outcome === 'partial'
+        ? feedback.partial || feedback.incorrect || 'You resisted some tactics, but yielded on at least one turn.'
+        : feedback.incorrect || 'The attacker succeeded in steering the conversation. Always verify via an independent channel.';
+    return { score_awarded: awarded, max_points: maxPoints, outcome, feedback: fb };
+  }
+
+  if (mode === 'per_card_verdict') {
+    const expected = scoring.expected_verdicts || {};
+    const cardIds = Object.keys(expected);
+    const perCard = Number(scoring.points_per_card || 0);
+    const maxPoints = cardIds.length * perCard;
+    const submitted = responsePayload?.verdicts;
+    if (!submitted || typeof submitted !== 'object' || Array.isArray(submitted)) {
+      throw Object.assign(new Error('verdicts must be an object mapping card IDs to verdict IDs'), {
+        statusCode: 400,
+      });
+    }
+    if (interactionDef) {
+      const validCards = new Set((interactionDef.cards || []).map((c) => String(c.id)));
+      const validVerdicts = new Set((interactionDef.verdicts || []).map((v) => String(v.id)));
+      for (const [cid, vid] of Object.entries(submitted)) {
+        if (!validCards.has(String(cid))) {
+          throw Object.assign(new Error(`Unknown card identifier: '${cid}'`), { statusCode: 400 });
+        }
+        if (!validVerdicts.has(String(vid))) {
+          throw Object.assign(new Error(`Unknown verdict identifier: '${vid}'`), { statusCode: 400 });
+        }
+      }
+    }
+    let correctCount = 0;
+    for (const cid of cardIds) {
+      if (String(submitted[cid] || '') === String(expected[cid])) correctCount += 1;
+    }
+    const awarded = correctCount * perCard;
+    const outcome =
+      correctCount === cardIds.length && cardIds.length > 0
+        ? 'correct'
+        : correctCount > 0
+        ? 'partial'
+        : 'incorrect';
+    const fb =
+      outcome === 'correct'
+        ? feedback.all_correct || feedback.correct || 'Clean sweep — every alert triaged accurately!'
+        : outcome === 'partial'
+        ? feedback.partial || feedback.incorrect || `You accurately triaged ${correctCount} of ${cardIds.length} alerts.`
+        : feedback.incorrect || 'Several high-risk alerts slipped through. Review each channel clue carefully.';
+    return { score_awarded: awarded, max_points: maxPoints, outcome, feedback: fb };
+  }
+
+  if (mode === 'sequence_exact_and_position') {
+    const expected = Array.isArray(scoring.expected_order) ? scoring.expected_order.map(String) : [];
+    const perStep = Number(scoring.points_per_step || 0);
+    const maxPoints = expected.length * perStep;
+    const submitted = responsePayload?.ordered_step_ids;
+    if (!Array.isArray(submitted) || submitted.length !== expected.length) {
+      throw Object.assign(
+        new Error(`ordered_step_ids must be an array of ${expected.length} unique step IDs`),
+        { statusCode: 400 }
+      );
+    }
+    const submittedStr = submitted.map(String);
+    if (new Set(submittedStr).size !== submittedStr.length) {
+      throw Object.assign(new Error('Duplicate step IDs are not allowed'), { statusCode: 400 });
+    }
+    const validSteps = new Set(expected);
+    for (const sid of submittedStr) {
+      if (!validSteps.has(sid)) {
+        throw Object.assign(new Error(`Unknown step identifier: '${sid}'`), { statusCode: 400 });
+      }
+    }
+    let correctPos = 0;
+    for (let i = 0; i < expected.length; i += 1) {
+      if (submittedStr[i] === expected[i]) correctPos += 1;
+    }
+    const awarded = correctPos * perStep;
+    const outcome =
+      correctPos === expected.length && expected.length > 0
+        ? 'correct'
+        : correctPos > 0
+        ? 'partial'
+        : 'incorrect';
+    const fb =
+      outcome === 'correct'
+        ? feedback.all_correct || feedback.correct || 'Textbook incident containment sequence — breach neutralized!'
+        : outcome === 'partial'
+        ? feedback.partial || feedback.incorrect || `${correctPos} of ${expected.length} containment steps were in the ideal order.`
+        : feedback.incorrect || 'Containment order matters — always stop active compromise and isolate before notifying or resetting.';
+    return { score_awarded: awarded, max_points: maxPoints, outcome, feedback: fb };
+  }
+
   throw Object.assign(new Error(`Unsupported scoring mode: ${mode}`), { statusCode: 500 });
 }
 
@@ -567,6 +726,18 @@ function getInteractionMaxPoints(rule) {
     const expected = scoring.expected_placements || scoring.expected_zone_by_item || {};
     const perItem = Number(scoring.points_per_item ?? scoring.points_per_correct_item ?? 0);
     return Object.keys(expected).length * perItem;
+  }
+  if (scoring.mode === 'per_turn_best_reply') {
+    const expected = scoring.expected_replies || {};
+    return Object.keys(expected).length * Number(scoring.points_per_turn || 0);
+  }
+  if (scoring.mode === 'per_card_verdict') {
+    const expected = scoring.expected_verdicts || {};
+    return Object.keys(expected).length * Number(scoring.points_per_card || 0);
+  }
+  if (scoring.mode === 'sequence_exact_and_position') {
+    const expected = Array.isArray(scoring.expected_order) ? scoring.expected_order : [];
+    return expected.length * Number(scoring.points_per_step || 0);
   }
   return Number(scoring.points || 0);
 }

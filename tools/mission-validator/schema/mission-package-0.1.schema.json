@@ -119,7 +119,10 @@
                         "inspect",
                         "single_choice",
                         "hotspot",
-                        "drag_and_drop"
+                        "drag_and_drop",
+                        "chat_confrontation",
+                        "triage_blitz",
+                        "sequence_order"
                       ]
                     },
                     "prompt": {
@@ -157,6 +160,34 @@
                       "minItems": 1,
                       "items": {
                         "$ref": "#/$defs/zone"
+                      }
+                    },
+                    "turns": {
+                      "type": "array",
+                      "minItems": 2,
+                      "items": {
+                        "$ref": "#/$defs/chatTurn"
+                      }
+                    },
+                    "cards": {
+                      "type": "array",
+                      "minItems": 3,
+                      "items": {
+                        "$ref": "#/$defs/triageCard"
+                      }
+                    },
+                    "verdicts": {
+                      "type": "array",
+                      "minItems": 2,
+                      "items": {
+                        "$ref": "#/$defs/triageVerdict"
+                      }
+                    },
+                    "steps": {
+                      "type": "array",
+                      "minItems": 3,
+                      "items": {
+                        "$ref": "#/$defs/sequenceStep"
                       }
                     },
                     "submission": {
@@ -245,6 +276,58 @@
                           "items",
                           "zones",
                           "submission"
+                        ]
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "type": {
+                            "const": "chat_confrontation"
+                          }
+                        },
+                        "required": [
+                          "type"
+                        ]
+                      },
+                      "then": {
+                        "required": [
+                          "turns"
+                        ]
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "type": {
+                            "const": "triage_blitz"
+                          }
+                        },
+                        "required": [
+                          "type"
+                        ]
+                      },
+                      "then": {
+                        "required": [
+                          "cards",
+                          "verdicts"
+                        ]
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "type": {
+                            "const": "sequence_order"
+                          }
+                        },
+                        "required": [
+                          "type"
+                        ]
+                      },
+                      "then": {
+                        "required": [
+                          "steps"
                         ]
                       }
                     }
@@ -489,6 +572,63 @@
         }
       }
     },
+    "chatTurn": {
+      "type": "object",
+      "required": ["id", "incoming_message", "replies"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "incoming_message": { "type": "string", "minLength": 1 },
+        "timestamp": { "type": "string" },
+        "replies": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "required": ["id", "label"],
+            "additionalProperties": true,
+            "properties": {
+              "id": { "$ref": "#/$defs/id" },
+              "label": { "type": "string", "minLength": 1 },
+              "attacker_pushback": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "triageCard": {
+      "type": "object",
+      "required": ["id", "channel", "sender", "subject", "snippet"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "channel": { "type": "string", "minLength": 1 },
+        "sender": { "type": "string", "minLength": 1 },
+        "subject": { "type": "string", "minLength": 1 },
+        "snippet": { "type": "string", "minLength": 1 },
+        "timestamp": { "type": "string" }
+      }
+    },
+    "triageVerdict": {
+      "type": "object",
+      "required": ["id", "label"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "label": { "type": "string", "minLength": 1 },
+        "tone": { "enum": ["safe", "warn", "danger"] }
+      }
+    },
+    "sequenceStep": {
+      "type": "object",
+      "required": ["id", "label"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "label": { "type": "string", "minLength": 1 },
+        "detail": { "type": "string" }
+      }
+    },
     "scoringRule": {
       "type": "object",
       "required": [
@@ -500,7 +640,10 @@
             "all_required",
             "single_correct",
             "per_item_correct_placement",
-            "hotspot_selection"
+            "hotspot_selection",
+            "per_turn_best_reply",
+            "per_card_verdict",
+            "sequence_exact_and_position"
           ]
         },
         "points": {
@@ -508,6 +651,18 @@
           "minimum": 0
         },
         "points_per_item": {
+          "type": "number",
+          "minimum": 0
+        },
+        "points_per_turn": {
+          "type": "number",
+          "minimum": 0
+        },
+        "points_per_card": {
+          "type": "number",
+          "minimum": 0
+        },
+        "points_per_step": {
           "type": "number",
           "minimum": 0
         },
@@ -531,6 +686,26 @@
             "$ref": "#/$defs/id"
           }
         },
+        "expected_replies": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "expected_verdicts": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "expected_order": {
+          "type": "array",
+          "minItems": 3,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
         "partial_credit": {
           "type": "object",
           "required": [
@@ -551,75 +726,52 @@
       "allOf": [
         {
           "if": {
-            "properties": {
-              "mode": {
-                "const": "all_required"
-              }
-            },
-            "required": [
-              "mode"
-            ]
+            "properties": { "mode": { "const": "all_required" } },
+            "required": ["mode"]
           },
-          "then": {
-            "required": [
-              "points",
-              "required_evidence_ids"
-            ]
-          }
+          "then": { "required": ["points", "required_evidence_ids"] }
         },
         {
           "if": {
-            "properties": {
-              "mode": {
-                "const": "single_correct"
-              }
-            },
-            "required": [
-              "mode"
-            ]
+            "properties": { "mode": { "const": "single_correct" } },
+            "required": ["mode"]
           },
-          "then": {
-            "required": [
-              "points",
-              "correct_option_id"
-            ]
-          }
+          "then": { "required": ["points", "correct_option_id"] }
         },
         {
           "if": {
-            "properties": {
-              "mode": {
-                "const": "per_item_correct_placement"
-              }
-            },
-            "required": [
-              "mode"
-            ]
+            "properties": { "mode": { "const": "per_item_correct_placement" } },
+            "required": ["mode"]
           },
-          "then": {
-            "required": [
-              "points_per_item",
-              "expected_placements"
-            ]
-          }
+          "then": { "required": ["points_per_item", "expected_placements"] }
         },
         {
           "if": {
-            "properties": {
-              "mode": {
-                "const": "hotspot_selection"
-              }
-            },
-            "required": [
-              "mode"
-            ]
+            "properties": { "mode": { "const": "hotspot_selection" } },
+            "required": ["mode"]
           },
-          "then": {
-            "required": [
-              "points",
-              "required_evidence_ids"
-            ]
-          }
+          "then": { "required": ["points", "required_evidence_ids"] }
+        },
+        {
+          "if": {
+            "properties": { "mode": { "const": "per_turn_best_reply" } },
+            "required": ["mode"]
+          },
+          "then": { "required": ["points_per_turn", "expected_replies"] }
+        },
+        {
+          "if": {
+            "properties": { "mode": { "const": "per_card_verdict" } },
+            "required": ["mode"]
+          },
+          "then": { "required": ["points_per_card", "expected_verdicts"] }
+        },
+        {
+          "if": {
+            "properties": { "mode": { "const": "sequence_exact_and_position" } },
+            "required": ["mode"]
+          },
+          "then": { "required": ["points_per_step", "expected_order"] }
         }
       ],
       "additionalProperties": true
@@ -637,7 +789,10 @@
             "evidence_ids",
             "option_id",
             "hotspot_ids",
-            "item_zone_map"
+            "item_zone_map",
+            "chat_choices",
+            "card_verdicts",
+            "ordered_step_ids"
           ]
         },
         "scoring": {

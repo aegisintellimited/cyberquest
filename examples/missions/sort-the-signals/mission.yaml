@@ -1,42 +1,78 @@
-content_schema_version: "0.1"
-id: "sort-the-signals"
-version: "1.0.0"
-content_license: "CC-BY-4.0"
-title: "Sort the Signals"
-description: "Classify two fictional messages using the evidence available."
+content_schema_version: '0.1'
+id: sort-the-signals
+version: 2.0.0
+content_license: CC-BY-4.0
+title: 'Sort the Signals: 4-Channel Threat Blitz'
+description: Rapid-fire triage across Email, Quishing QR PDFs, WhatsApp, and MFA prompts to spot subtle
+  2026 social engineering cues.
+difficulty: beginner
+category: Multi-Channel Triage
 estimated_minutes: 3
+time_limit_seconds: 240
 learning_objectives:
-  - "Recognise pressure and urgency in suspicious messages"
-  - "Distinguish a suspicious request from a routine notification"
-start_scene_id: "classify-messages"
+- Spot QR-code phishing (Quishing) embedded inside PDFs to evade email link scanners.
+- Recognize unsolicited after-hours MFA prompts as active credential compromise.
+- Distinguish routine internal workflows from out-of-band verification triggers.
+start_scene_id: triage-queue
 scenes:
-  - id: "classify-messages"
-    type: "challenge"
-    title: "Sort the messages"
-    body: "Drag each message into the category that best fits. You can also select an item and then select a category using the keyboard."
-    asset_id: "message-cards"
-    interactions:
-      - id: "classify-message-cards"
-        type: "drag_and_drop"
-        prompt: "Place each message in Suspicious or Routine."
-        asset_id: "message-cards"
-        items:
-          - id: "message-a"
-            label: "Your account will be blocked in 30 minutes. Use this link now."
-          - id: "message-b"
-            label: "Your monthly statement is ready to view in the official banking app."
-        zones:
-          - id: "suspicious"
-            label: "Suspicious"
-            accepts_multiple: true
-          - id: "routine"
-            label: "Routine"
-            accepts_multiple: true
-        submission:
-          allow_unplaced_items: false
-          allow_multiple_items_per_zone: true
-    next_scene_id: "mission-complete"
-  - id: "mission-complete"
-    type: "terminal"
-    title: "Classification complete"
-    body: "Review the feedback to see which clues mattered."
+- id: triage-queue
+  type: challenge
+  title: 4-Channel Signal Triage
+  body: Attackers no longer rely on email alone. Triage 5 mixed signals arriving across your inbox, mobile,
+    and chat before a single bad click compromises the branch.
+  next_scene_id: debrief
+  interactions:
+  - id: inbox-blitz
+    type: triage_blitz
+    prompt: Assign the right security verdict to all 5 signals.
+    response_required: true
+    verdicts:
+    - id: safe
+      label: Approve / Safe
+      tone: safe
+    - id: verify
+      label: Verify Out-of-Band
+      tone: warn
+    - id: quarantine
+      label: Block & Report
+      tone: danger
+    cards:
+    - id: card-1
+      channel: QR PDF
+      sender: payroll-benefits@hr-portal-update.co
+      subject: Scan QR Code to Retain 2026 HMO Health Cover
+      snippet: PDF contains only a QR code pointing to hmo-sso-verify.info asking for your corporate email
+        password.
+      timestamp: 09:12
+    - id: card-2
+      channel: MFA
+      sender: Microsoft Authenticator Push
+      subject: Approve sign-in from Frankfurt, Germany (02:18 WAT)
+      snippet: You are asleep in Lagos and did not initiate a login. Prompt repeats 4 times in 90 seconds.
+      timestamp: 09:14
+    - id: card-3
+      channel: Email
+      sender: procurement@trusted-supplier.com
+      subject: 'Urgent: Remit Friday''s ₦9.5M milestone to our new Abuja account'
+      snippet: Sender domain matches past threads, but the account name and bank changed unexpectedly
+        with 'urgent' wording.
+      timestamp: 09:16
+    - id: card-4
+      channel: Email
+      sender: learning@baitcheck.io
+      subject: Weekly CyberQuest Mission Ready (Week 12)
+      snippet: Your scheduled weekly awareness mission is unlocked on https://play.baitcheck.io/player/.
+        No password requested by email.
+      timestamp: 09:18
+    - id: card-5
+      channel: WhatsApp
+      sender: +234 708 ••• 9012 (CEO Photo)
+      subject: Buy 10x Apple Gift Cards for Board Guests
+      snippet: In a closed session—buy 10 gift cards now and scratch/send the codes here, Finance will
+        reimburse you today.
+      timestamp: 09:20
+- id: debrief
+  type: terminal
+  title: Signals Sorted
+  body: Consistent cross-channel triage stops attackers who jump from email to QR codes, WhatsApp, and
+    MFA push notifications.

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" width="960" height="600">
+  <rect width="960" height="600" fill="#0B1220" />
+  <rect x="24" y="24" width="912" height="552" rx="20" fill="#0F192D" stroke="#223250" stroke-width="2" />
+  <rect x="24" y="24" width="912" height="6" rx="3" fill="#E8A33D" />
+  <rect x="44" y="50" width="230" height="28" rx="14" fill="#12343B" stroke="#14B8A6" stroke-width="1" />
+  <text x="60" y="69" fill="#5EEAD4" font-family="sans-serif" font-size="12" font-weight="700">VENDOR BEC · ₦18,200,000 DIVER</text>
+  <text x="900" y="69" text-anchor="end" fill="#E8A33D" font-family="sans-serif" font-size="12" font-weight="700">CORPORATE EMAIL</text>
+  <text x="44" y="114" fill="#FFFFFF" font-family="sans-serif" font-size="25" font-weight="700">Revised Supplier Mandate: Lookalike Domain BEC</text>
+  <text x="44" y="142" fill="#94A3B8" font-family="sans-serif" font-size="14">Supplier email thread hijacked with subtle domain typo &amp; 'tax audit' bank switch.</text>
+  
+  <rect x="44" y="175" width="872" height="114" rx="14" fill="#132038" stroke="#243554" stroke-width="1.5" />
+  <rect x="44" y="175" width="6" height="114" rx="3" fill="#EF4444" />
+  <rect x="68" y="191" width="176" height="22" rx="6" fill="#0B1220" stroke="#EF4444" stroke-width="1" />
+  <text x="80" y="206" fill="#EF4444" font-family="sans-serif" font-size="11" font-weight="700">LOOKALIKE SENDER DOMAIN</text>
+  <text x="68" y="237" fill="#F8FAFC" font-family="sans-serif" font-size="17" font-weight="700">From: billing@apexlogisitcs-ng.com (Reply-To: settlement@apex-pay-ng.co)</text>
+  <text x="68" y="263" fill="#C9D3E3" font-family="sans-serif" font-size="13.5">Real supplier is apexlogistics-ng.com—notice transposed letters 'logisitcs' and external Reply-T</text>
+  <rect x="44" y="305" width="872" height="114" rx="14" fill="#132038" stroke="#243554" stroke-width="1.5" />
+  <rect x="44" y="305" width="6" height="114" rx="3" fill="#EF4444" />
+  <rect x="68" y="321" width="176" height="22" rx="6" fill="#0B1220" stroke="#EF4444" stroke-width="1" />
+  <text x="80" y="336" fill="#EF4444" font-family="sans-serif" font-size="11" font-weight="700">UNVERIFIED BANK SWITCH</text>
+  <text x="68" y="367" fill="#F8FAFC" font-family="sans-serif" font-size="17" font-weight="700">PDF Letterhead: 'Pay ₦18.2M to New Zenith Acct — Do NOT call old desk phon</text>
+  <text x="68" y="393" fill="#C9D3E3" font-family="sans-serif" font-size="13.5">Sudden bank account swap citing 'tax audit' while discouraging phone callback is classic Vendor </text>
+  <rect x="44" y="435" width="872" height="114" rx="14" fill="#132038" stroke="#243554" stroke-width="1.5" />
+  <rect x="44" y="435" width="6" height="114" rx="3" fill="#E8A33D" />
+  <rect x="68" y="451" width="176" height="22" rx="6" fill="#0B1220" stroke="#E8A33D" stroke-width="1" />
+  <text x="80" y="466" fill="#E8A33D" font-family="sans-serif" font-size="11" font-weight="700">MATCHING INVOICE NUMBER</text>
+  <text x="68" y="497" fill="#F8FAFC" font-family="sans-serif" font-size="17" font-weight="700">Invoice #AL-2026-419 matches your real open PO amount (₦18,200,000)</text>
+  <text x="68" y="523" fill="#C9D3E3" font-family="sans-serif" font-size="13.5">Attackers compromise vendor mailboxes or intercept invoices so amounts and PO numbers look 100% </text>
+  <text x="44" y="564" fill="#64748B" font-family="sans-serif" font-size="11.5">CYBERQUEST BY BAITCHECK · INTERACTIVE INCIDENT EVIDENCE</text>
+  <text x="916" y="564" text-anchor="end" fill="#14B8A6" font-family="sans-serif" font-size="11.5" font-weight="700">PAUSE · VERIFY · PROTECT</text>
+</svg>

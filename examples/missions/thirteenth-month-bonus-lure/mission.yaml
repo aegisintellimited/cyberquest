@@ -1,69 +1,78 @@
 content_schema_version: '0.1'
 id: thirteenth-month-bonus-lure
-version: 1.0.0
+version: 2.0.0
 content_license: CC-BY-4.0
-title: 13th-Month Bonus & Tax Relief Bait
-description: Recognize seasonal HR compensation and tax-rebate phishing timed right
-  before year-end payouts.
-estimated_minutes: 4
+title: 13th-Month Bonus & Payroll Lure Blitz
+description: Defend against seasonal year-end HR, 13th-month bonus, tax refund, and salary-review lures
+  targeting corporate staff.
+difficulty: beginner
+category: HR & Payroll Phishing
+estimated_minutes: 3
+time_limit_seconds: 240
 learning_objectives:
-- Spot key indicators of 13th-month bonus & tax relief bait
-- Recognize psychological urgency, authority, or trust manipulation
-- Take the verified out-of-band protective and reporting action
-start_scene_id: investigate-evidence
+- Spot emotional year-end lures ('13th-month bonus', 'tax rebate', 'mandatory bank update').
+- Verify salary or bonus updates strictly inside the official HR/ESS self-service portal.
+- Report spoofed HR domains immediately to protect peers.
+start_scene_id: triage-queue
 scenes:
-- id: investigate-evidence
-  type: investigation
-  title: 13th-Month Bonus & Tax Relief Bait
-  body: Two days before December payroll closes, an email invites staff to view their
-    confidential 13th-month bonus tier and claim an extra tax relief credit by signing
-    into an external HR link.
-  asset_id: thirteenth-month-bonus-lure-evidence
+- id: triage-queue
+  type: challenge
+  title: Year-End Bonus & HR Inbox Blitz
+  body: November–January sees a massive spike in bonus, tax-clearance, and salary-review phishing across
+    African corporates. Triage 5 HR messages.
+  next_scene_id: debrief
   interactions:
-  - id: spot-indicators
-    type: hotspot
-    prompt: Select all three warning signs in the evidence below.
-    asset_id: thirteenth-month-bonus-lure-evidence
+  - id: inbox-blitz
+    type: triage_blitz
+    prompt: Assign the right verdict to all 5 seasonal HR alerts.
     response_required: true
-    hotspots:
-    - id: seasonal-emotion-hook
-      label: Timed right before December payroll when bonus anticipation peaks
-      region:
-        x: 5
-        y: 21
-        width: 90
-        height: 19
-    - id: external-hr-domain
-      label: Link points outside your company's verified HRIS domain
-      region:
-        x: 5
-        y: 43
-        width: 90
-        height: 20
-    - id: requests-bank-plus-pw
-      label: Landing page asks for both corporate password and salary account PIN
-      region:
-        x: 5
-        y: 66
-        width: 90
-        height: 20
-  - id: choose-safe-action
-    type: single_choice
-    prompt: What is the safest next step?
-    response_required: true
-    options:
-    - id: click-check-bonus
-      label: Sign in quickly to check your bonus percentage before 3 PM
-    - id: ask-hr-by-reply
-      label: Reply to the email asking why your bonus needs verification
-    - id: share-with-colleagues
-      label: Forward the link to teammates who haven't seen their bonus yet
-    - id: check-hris-bookmark
-      label: Ignore the email link, open your official HRIS portal via your saved
-        bookmark to check notices, and report the phish
-  next_scene_id: mission-complete
-- id: mission-complete
+    verdicts:
+    - id: safe
+      label: Approve / Safe
+      tone: safe
+    - id: verify
+      label: Verify Out-of-Band
+      tone: warn
+    - id: quarantine
+      label: Block & Report
+      tone: danger
+    cards:
+    - id: card-1
+      channel: Email
+      sender: payroll-bonus@hr-disbursement.info
+      subject: 2026 13th-Month Bonus Schedule — Confirm Account
+      snippet: Attached 'Bonus_2026_AllStaff.html' asks for your corporate email and password to unlock
+        your figure.
+      timestamp: 09:01
+    - id: card-2
+      channel: Email
+      sender: hr@yourbank.com (Verified Internal)
+      subject: December Payslips Now Available on ESS Portal
+      snippet: 'Reminder: log in to your bookmarked Employee Self-Service portal to download your payslip.
+        No link or attachment included.'
+      timestamp: 09:05
+    - id: card-3
+      channel: SMS
+      sender: LIRS-TAX-REFUND
+      subject: PAYE Overpayment Refund of ₦184,500 Ready
+      snippet: Enter your BVN and debit card details at https://lirs-rebate-pay.net before 6pm.
+      timestamp: 09:09
+    - id: card-4
+      channel: Email
+      sender: finance-director@yourbank.com
+      subject: 'Confidential: Update my salary account before Friday run'
+      snippet: Unusual direct email asking payroll to change an executive's salary account without the
+        standard ESS change request.
+      timestamp: 09:12
+    - id: card-5
+      channel: WhatsApp
+      sender: Unknown +234 907 ••• 5501
+      subject: Staff Cooperative Dividend Payout Form
+      snippet: Google Form asking for your corporate email, password, and ATM card expiry to credit cooperative
+        dividends.
+      timestamp: 09:15
+- id: debrief
   type: terminal
-  title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  title: Bonus Lures Defeated
+  body: Scammers time payroll and bonus lures for payday and December. Genuine HR teams publish payslips
+    inside your authenticated ESS portal—never via external password-protected ZIPs or web forms.

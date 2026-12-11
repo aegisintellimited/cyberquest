@@ -3,8 +3,8 @@ id: spoofed-board-resolution
 version: 1.0.0
 content_license: CC-BY-4.0
 title: Spoofed Board Secretary Resolution
-description: Catch forged internal governance emails claiming an urgent Board resolution
-  approves a new signatory or vendor.
+description: Catch forged internal governance emails claiming an urgent Board resolution approves a new
+  signatory or vendor.
 estimated_minutes: 4
 learning_objectives:
 - Spot key indicators of spoofed board secretary resolution
@@ -15,9 +15,9 @@ scenes:
 - id: investigate-evidence
   type: investigation
   title: Spoofed Board Secretary Resolution
-  body: Legal and Finance receive an email purporting to be from the Company Secretary
-    attaching a 'Signed Circular Resolution' adding an external consultant as an authorized
-    payment beneficiary effective today.
+  body: Legal and Finance receive an email purporting to be from the Company Secretary attaching a 'Signed
+    Circular Resolution' adding an external consultant as an authorized payment beneficiary effective
+    today.
   asset_id: spoofed-board-resolution-evidence
   interactions:
   - id: spot-indicators
@@ -57,13 +57,15 @@ scenes:
     - id: sign-in-read-minutes
       label: Sign into the external link to check the Directors' signatures
     - id: verify-board-portal
-      label: Do not click the link or update mandates; verify directly with the Company
-        Secretary by phone and inside the official Board Portal
+      label: Do not click the link or update mandates; verify directly with the Company Secretary by phone
+        and inside the official Board Portal
     - id: reply-asking-seal
       label: Reply to the email asking for a stamped copy
   next_scene_id: mission-complete
 - id: mission-complete
   type: terminal
   title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce these defensive
+    habits.
+difficulty: advanced
+category: WhatsApp & BEC

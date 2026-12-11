@@ -1,70 +1,51 @@
 content_schema_version: '0.1'
 id: shadow-ai-kyc-upload
-version: 1.0.0
+version: 2.0.0
 content_license: CC-BY-4.0
-title: Shadow AI & The Customer KYC Sheet
-description: Prevent accidental NDPA/DPA/GDPR data breaches when staff upload confidential
-  spreadsheets to unapproved AI tools.
+title: Shadow AI Customer Data Exposure Response
+description: A relationship manager uploaded 350 corporate customer loan dossiers into an unapproved free
+  AI PDF tool to draft credit memos. Sequence the containment steps.
+difficulty: standard
+category: Shadow AI & Governance
 estimated_minutes: 4
+time_limit_seconds: 300
 learning_objectives:
-- Spot key indicators of shadow ai & the customer kyc sheet
-- Recognize psychological urgency, authority, or trust manipulation
-- Take the verified out-of-band protective and reporting action
-start_scene_id: investigate-evidence
+- Stop further uploads immediately and capture exact file inventory without shaming or hiding the mistake.
+- Delete chat history / opt out of training under DPO/InfoSec guidance while preserving audit facts.
+- Transition teams onto approved enterprise zero-data-retention AI workspaces.
+start_scene_id: breach-response
 scenes:
-- id: investigate-evidence
-  type: investigation
-  title: Shadow AI & The Customer KYC Sheet
-  body: Short on time before a review, a teammate prepares to upload `Q4_Customer_KYC_LoanBook.xlsx`
-    (containing names, national IDs, and balances) into a free public AI spreadsheet
-    summarizer.
-  asset_id: shadow-ai-kyc-upload-evidence
+- id: breach-response
+  type: challenge
+  title: Contain a Shadow AI Data Upload
+  body: You discover a teammate pasted live corporate credit files (names, TINs, financial statements)
+    into a consumer free-tier AI tool whose terms permit model training on user uploads.
+  next_scene_id: debrief
   interactions:
-  - id: spot-indicators
-    type: hotspot
-    prompt: Select all three warning signs in the evidence below.
-    asset_id: shadow-ai-kyc-upload-evidence
+  - id: containment-order
+    type: sequence_order
+    prompt: Order the 5 governance and containment steps from FIRST (1) to LAST (5).
+    incident_badge: SHADOW AI EXPOSURE · CONFIDENTIAL DATA
     response_required: true
-    hotspots:
-    - id: pii-in-file
-      label: Workbook contains regulated customer PII and national IDs
-      region:
-        x: 5
-        y: 21
-        width: 90
-        height: 19
-    - id: free-ai-retention
-      label: Terms allow prompts and uploads to train public AI models
-      region:
-        x: 5
-        y: 43
-        width: 90
-        height: 20
-    - id: unvetted-sso-prompt
-      label: Site asks for corporate password to unlock bulk upload
-      region:
-        x: 5
-        y: 66
-        width: 90
-        height: 20
-  - id: choose-safe-action
-    type: single_choice
-    prompt: What is the safest next step?
-    response_required: true
-    options:
-    - id: upload-and-delete
-      label: Upload the file, copy the summary, and close the browser tab so it disappears
-    - id: remove-names-keep-ids
-      label: Keep national IDs and account numbers in the sheet since customer names
-        were deleted
-    - id: use-personal-account
-      label: Email the workbook to your personal Gmail and run it on your home laptop
-    - id: use-approved-ai
-      label: Cancel the upload, keep customer data inside approved enterprise tools
-        with zero-training agreements, and anonymize before analysis
-  next_scene_id: mission-complete
-- id: mission-complete
+    steps:
+    - id: step-3
+      label: Escalate to InfoSec and the Data Protection Officer (DPO)
+      detail: Assess whether the vendor's retention/training terms trigger an NDPA breach evaluation.
+    - id: step-1
+      label: Stop all further uploads to the unapproved AI tool immediately
+      detail: Ensure no additional customer files or prompts are submitted by the team.
+    - id: step-5
+      label: Block unapproved AI domains & onboard team to approved enterprise AI
+      detail: Provide staff with a sanctioned zero-retention tool and practical safe-prompting guidelines.
+    - id: step-2
+      label: Record exact scope of uploaded files, timestamps, and account used
+      detail: List which customer dossiers and PII fields were uploaded before deleting anything.
+    - id: step-4
+      label: Request vendor data deletion & revoke any connected OAuth permissions
+      detail: Delete workspace history under DPO guidance and disconnect any browser extension or Google/Microsoft
+        SSO link.
+- id: debrief
   type: terminal
-  title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  title: Shadow AI Incident Managed
+  body: Staff use consumer AI tools to save time—not out of malice. Fast, blameless containment paired
+    with approved enterprise AI alternatives protects customer confidentiality and NDPA compliance.

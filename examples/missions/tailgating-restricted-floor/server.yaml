@@ -1,38 +1,23 @@
 mission_id: tailgating-restricted-floor
-mission_version: 1.0.0
+mission_version: 2.0.0
 scoring:
   max_raw_score: 100
   normalization: linear_to_100
   unanswered_policy: zero_for_interaction
 interactions:
-  spot-indicators:
-    response_type: hotspot_ids
+  containment-order:
+    response_type: ordered_step_ids
     scoring:
-      mode: hotspot_selection
-      points: 45
-      required_evidence_ids:
-      - no-visible-badge
-      - hands-full-prop
-      - restricted-zone-bypass
-      partial_credit:
-        enabled: true
-        points_per_required_item: 15
+      mode: sequence_exact_and_position
+      points_per_step: 20
+      expected_order:
+      - step-1
+      - step-2
+      - step-3
+      - step-4
+      - step-5
     feedback:
-      correct: Well spotted. You identified all three red flags in Tailgating Into
-        a Restricted Floor.
-      partial: Good start — review all three highlighted evidence cards to make sure
-        you didn't miss a subtle warning sign.
-      incorrect: Inspect each of the three highlighted evidence cards closely — attackers
-        combine technical clues with urgency.
-  choose-safe-action:
-    response_type: option_id
-    scoring:
-      mode: single_correct
-      points: 55
-      correct_option_id: polite-challenge-escort
-    feedback:
-      correct: Correct. A polite 'Sorry, security requires everyone to badge in individually
-        — Reception can buzz you right up' protects the building without rudeness.
-      incorrect: Unsafe choice. Correct. A polite 'Sorry, security requires everyone
-        to badge in individually — Reception can buzz you right up' protects the building
-        without rudeness.
+      all_correct: Clean physical-cyber coordination — Security alerted, port isolated, evidence preserved!
+      partial: Good response—review why notifying Security and IT before handling unknown devices matters.
+      incorrect: Alert Physical Security and SOC immediately, isolate the network port, and preserve CCTV
+        and physical evidence.

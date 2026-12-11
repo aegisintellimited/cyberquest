@@ -1,69 +1,76 @@
 content_schema_version: '0.1'
 id: fake-customs-courier-sms
-version: 1.0.0
+version: 2.0.0
 content_license: CC-BY-4.0
-title: Customs & Courier Smishing Fee Link
-description: Recognize fake DHL/courier delivery-hold SMS links designed to steal
-  corporate card details and login credentials.
-estimated_minutes: 4
+title: Customs, Courier & Telecom Smishing Blitz
+description: Triage 5 SMS and WhatsApp delivery, customs-clearance, and NIN-SIM barring lures targeting
+  busy executives and operations staff.
+difficulty: beginner
+category: Smishing & Mobile
+estimated_minutes: 3
+time_limit_seconds: 240
 learning_objectives:
-- Spot key indicators of customs & courier smishing fee link
-- Recognize psychological urgency, authority, or trust manipulation
-- Take the verified out-of-band protective and reporting action
-start_scene_id: investigate-evidence
+- Inspect short URLs and lookalike domains in courier/telecom SMS messages.
+- Never enter corporate card or banking OTP details from an unsolicited delivery link.
+- Verify parcel tracking directly on the carrier's official website.
+start_scene_id: triage-queue
 scenes:
-- id: investigate-evidence
-  type: investigation
-  title: Customs & Courier Smishing Fee Link
-  body: An SMS states your office parcel is held at customs and will be returned tonight
-    unless you pay a small clearance fee via a shortened link.
-  asset_id: fake-customs-courier-sms-evidence
+- id: triage-queue
+  type: challenge
+  title: Mobile Smishing Blitz
+  body: Smishing campaigns impersonating DHL, NIPOST, Customs, and telecoms trick busy professionals into
+    paying small 'clearance fees' that harvest card & OTP details.
+  next_scene_id: debrief
   interactions:
-  - id: spot-indicators
-    type: hotspot
-    prompt: Select all three warning signs in the evidence below.
-    asset_id: fake-customs-courier-sms-evidence
+  - id: inbox-blitz
+    type: triage_blitz
+    prompt: Triage all 5 SMS/WhatsApp alerts accurately.
     response_required: true
-    hotspots:
-    - id: shortened-url
-      label: Shortened non-courier domain masking destination
-      region:
-        x: 5
-        y: 21
-        width: 90
-        height: 19
-    - id: no-tracking-details
-      label: Generic message with no real waybill or sender details
-      region:
-        x: 5
-        y: 43
-        width: 90
-        height: 20
-    - id: card-plus-otp-harvest
-      label: Tiny fee page harvests full corporate card + 3DS OTP
-      region:
-        x: 5
-        y: 66
-        width: 90
-        height: 20
-  - id: choose-safe-action
-    type: single_choice
-    prompt: What is the safest next step?
-    response_required: true
-    options:
-    - id: check-official-tracking
-      label: Delete and report the SMS; verify any real shipment directly on the official
-        courier website using your known waybill
-    - id: pay-small-fee
-      label: Pay the small $1.80 fee with your corporate card since the amount is
-        tiny
-    - id: reply-address
-      label: Reply to the SMS with your office address and email
-    - id: click-to-check
-      label: Open the link on your corporate phone just to see what parcel it is
-  next_scene_id: mission-complete
-- id: mission-complete
+    verdicts:
+    - id: safe
+      label: Approve / Safe
+      tone: safe
+    - id: verify
+      label: Verify Out-of-Band
+      tone: warn
+    - id: quarantine
+      label: Block & Report
+      tone: danger
+    cards:
+    - id: card-1
+      channel: SMS
+      sender: DHL-NG-TRACK
+      subject: Parcel Held at Murtala Muhammed Customs
+      snippet: Pay ₦1,850 clearance fee at https://dhl-customs-ng.top/pay within 12 hours or parcel is
+        returned.
+      timestamp: '14:10'
+    - id: card-2
+      channel: SMS
+      sender: NCC-NIN-BAR
+      subject: Your Corporate Line Will Be Barred in 2 Hours
+      snippet: Re-link your NIN & BVN immediately at https://ncc-sim-unlock.org/verify.
+      timestamp: '14:14'
+    - id: card-3
+      channel: Email
+      sender: reception@yourbank.com (Verified Internal)
+      subject: DHL Envelope Arrived at Front Desk
+      snippet: A courier package addressed to your department is ready for collection at Ground Floor
+        Reception.
+      timestamp: '14:18'
+    - id: card-4
+      channel: WhatsApp
+      sender: Dispatch Rider (+234 802 ••• 3199)
+      subject: At the gate with urgent documents from external counsel
+      snippet: Rider asks you to send a gate pass code; you weren't expecting a delivery today.
+      timestamp: '14:21'
+    - id: card-5
+      channel: SMS
+      sender: FEDEX-FEE
+      subject: Address Incomplete — Confirm Card to Redeliver
+      snippet: Re-enter your billing address and Visa/Verve card CVV at https://fedex-redeliver-africa.xyz.
+      timestamp: '14:25'
+- id: debrief
   type: terminal
-  title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  title: Smishing Wave Cleared
+  body: Small '₦1,500 customs fee' smishing links are card-harvesting fronts that immediately trigger
+    ₦500,000+ unauthorized card-not-present charges once you enter the OTP.

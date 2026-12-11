@@ -1,69 +1,56 @@
 content_schema_version: '0.1'
 id: treasury-maker-checker-bypass
-version: 1.0.0
+version: 2.0.0
 content_license: CC-BY-4.0
-title: Maker-Checker Bypass Under Pressure
-description: Resist internal or impersonated social engineering pressuring you to
-  share a second-authorizer token or skip dual control.
+title: Unauthorized Wire Recall & Freeze Sequence
+description: A fraudulent ₦42M transfer was just released after a BEC spoof bypassed verbal callback.
+  Execute the exact 'Golden Hour' fund-recovery sequence.
+difficulty: advanced
+category: Treasury & BEC Response
 estimated_minutes: 4
+time_limit_seconds: 300
 learning_objectives:
-- Spot key indicators of maker-checker bypass under pressure
-- Recognize psychological urgency, authority, or trust manipulation
-- Take the verified out-of-band protective and reporting action
-start_scene_id: investigate-evidence
+- Trigger immediate receiving-bank/NIBSS fraud lien & recall within minutes—before investigating email
+  forensics.
+- Isolate compromised email accounts so the attacker cannot intercept recall confirmations.
+- Preserve full transaction and email evidence for law enforcement and insurance claims.
+start_scene_id: breach-response
 scenes:
-- id: investigate-evidence
-  type: investigation
-  title: Maker-Checker Bypass Under Pressure
-  body: Ten minutes before clearing cutoff, a message asks you to share your hardware
-    token OTP or approve an unreviewed batch because the usual authorizer is stuck
-    in traffic.
-  asset_id: treasury-maker-checker-bypass-evidence
+- id: breach-response
+  type: challenge
+  title: Golden-Hour Fraud Recall Sequence
+  body: Ten minutes ago, a ₦42,000,000 transfer was pushed to a suspected mule account after a spoofed
+    vendor email bypassed callback verification. Every minute counts before funds are layered out.
+  next_scene_id: debrief
   interactions:
-  - id: spot-indicators
-    type: hotspot
-    prompt: Select all three warning signs in the evidence below.
-    asset_id: treasury-maker-checker-bypass-evidence
+  - id: containment-order
+    type: sequence_order
+    prompt: Order the 5 Golden-Hour recovery and containment steps from FIRST (1) to LAST (5).
+    incident_badge: GOLDEN HOUR · ₦42M WIRE RECALL
     response_required: true
-    hotspots:
-    - id: token-sharing-ask
-      label: Explicit request to read out or send a personal authorizer OTP
-      region:
-        x: 5
-        y: 21
-        width: 90
-        height: 19
-    - id: unreviewed-batch
-      label: Batch contains an unfamiliar beneficiary not on the daily schedule
-      region:
-        x: 5
-        y: 43
-        width: 90
-        height: 20
-    - id: cutoff-panic
-      label: 10-minute clearing deadline used to rush blind approval
-      region:
-        x: 5
-        y: 66
-        width: 90
-        height: 20
-  - id: choose-safe-action
-    type: single_choice
-    prompt: What is the safest next step?
-    response_required: true
-    options:
-    - id: share-otp-once
-      label: Share the token code just this once to avoid missing clearing cutoff
-    - id: refuse-enforce-dual-control
-      label: Never share your personal token or approve unverified batches; escalate
-        to the designated backup authorizer through formal Treasury procedure
-    - id: approve-without-review
-      label: Click Approve quickly and plan to review the batch tomorrow morning
-    - id: lend-hardware-token
-      label: Hand your hardware token to a junior analyst at your desk
-  next_scene_id: mission-complete
-- id: mission-complete
+    steps:
+    - id: step-3
+      label: Preserve all payment advices, raw email headers, and chat logs
+      detail: Capture tamper-evident records needed by the receiving bank, law enforcement, and cyber
+        insurer.
+    - id: step-1
+      label: Trigger emergency NIBSS / receiving-bank PND & recall immediately
+      detail: Contact Fraud Ops & Treasury to place an urgent Post-No-Debit recall on the exact NIP/SWIFT
+        session reference.
+    - id: step-5
+      label: Close the maker-checker gap with mandatory callback enforcement
+      detail: Enforce hard system controls requiring verified out-of-band confirmation before any beneficiary
+        change.
+    - id: step-2
+      label: Isolate involved mailboxes & check for hidden forwarding rules
+      detail: Have SOC lock any compromised account and remove attacker inbox rules so they can't monitor
+        recovery.
+    - id: step-4
+      label: Notify the genuine vendor via verified phone & align legal filing
+      detail: Warn the vendor their domain/account may be compromised and coordinate formal police/EFCC
+        fraud report.
+- id: debrief
   type: terminal
-  title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  title: Golden-Hour Recall Executed
+  body: In payment fraud, speed of recall beats everything. Triggering the receiving-bank PND (Post-No-Debit)
+    & NIBSS Fraud Desk freeze in the first 15 minutes dramatically raises fund-recovery odds.

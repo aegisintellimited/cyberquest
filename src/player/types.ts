@@ -7,6 +7,17 @@ export interface PublicMission {
   version: string;
   title: string;
   description: string;
+  difficulty?: 'beginner' | 'standard' | 'advanced' | string;
+  category?: string;
+  primary_mode?:
+    | 'inspect'
+    | 'hotspot'
+    | 'single_choice'
+    | 'drag_and_drop'
+    | 'chat_confrontation'
+    | 'triage_blitz'
+    | 'sequence_order'
+    | string;
   estimated_minutes: number;
   time_limit_seconds?: number;
   learning_objectives: string[];
@@ -43,9 +54,50 @@ export interface MissionDndZone {
   accepts_multiple?: boolean;
 }
 
+export interface MissionChatReply {
+  id: string;
+  label: string;
+  attacker_pushback?: string;
+}
+
+export interface MissionChatTurn {
+  id: string;
+  incoming_message: string;
+  timestamp?: string;
+  replies: MissionChatReply[];
+}
+
+export interface MissionTriageCard {
+  id: string;
+  channel: string;
+  sender: string;
+  subject: string;
+  snippet: string;
+  timestamp?: string;
+}
+
+export interface MissionTriageVerdict {
+  id: string;
+  label: string;
+  tone?: 'safe' | 'warn' | 'danger';
+}
+
+export interface MissionSequenceStep {
+  id: string;
+  label: string;
+  detail?: string;
+}
+
 export interface MissionInteraction {
   id: string;
-  type: 'inspect' | 'hotspot' | 'single_choice' | 'drag_and_drop';
+  type:
+    | 'inspect'
+    | 'hotspot'
+    | 'single_choice'
+    | 'drag_and_drop'
+    | 'chat_confrontation'
+    | 'triage_blitz'
+    | 'sequence_order';
   prompt: string;
   asset_id?: string;
   response_required?: boolean;
@@ -53,6 +105,15 @@ export interface MissionInteraction {
   options?: MissionChoiceOption[];
   items?: MissionDndItem[];
   zones?: MissionDndZone[];
+  channel?: string;
+  sender_name?: string;
+  sender_handle?: string;
+  avatar_initials?: string;
+  turns?: MissionChatTurn[];
+  cards?: MissionTriageCard[];
+  verdicts?: MissionTriageVerdict[];
+  incident_badge?: string;
+  steps?: MissionSequenceStep[];
   submission?: {
     allow_unplaced_items?: boolean;
     allow_multiple_items_per_zone?: boolean;

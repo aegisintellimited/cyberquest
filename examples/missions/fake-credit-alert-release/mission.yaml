@@ -1,80 +1,80 @@
-content_schema_version: "0.1"
+content_schema_version: '0.1'
 id: fake-credit-alert-release
-version: 1.0.0
+version: 2.0.0
 content_license: CC-BY-4.0
-title: Alert Received, Money Missing?
-description: Inspect a suspicious Naira credit alert and core banking ledger
-  mismatch at a branch merchant desk before releasing high-value goods.
-estimated_minutes: 4
+title: Alert Received, Money Missing? Instant Rail Blitz
+description: Inspect 5 merchant/branch credit alerts and NIBSS/NIP payment advices under customer pressure
+  to block forged credit alerts before goods or cash are released.
+difficulty: standard
+category: Payment & Credit Alert Fraud
+estimated_minutes: 3
+time_limit_seconds: 240
 learning_objectives:
-  - Spot structural inconsistencies in fabricated SMS credit alerts and cropped
-    transfer receipts
-  - Always verify funds settlement inside the authoritative core banking or
-    merchant settlement ledger
-  - Resist customer urgency and social pressure to release goods or vouchers
-    before cleared settlement
-start_scene_id: verify-credit-alert
+- Never release goods or cash based solely on customer-shown SMS or PDF receipt screenshots.
+- Spot mismatched NIP session IDs, personal sender numbers, and 'pending uncleared cheque' tricks.
+- Confirm cleared, final settlement inside core banking before approving release.
+start_scene_id: triage-queue
 scenes:
-  - id: verify-credit-alert
-    type: investigation
-    title: Credit Alert vs Live Ledger
-    body: At the ZumaPay Ikeja Merchant Desk, a walk-in buyer claims to have
-      transferred ₦1,850,000 for high-value settlement vouchers. They display an
-      SMS credit alert and pressure you to release the order immediately before
-      their flight. Examine both screens before making a decision.
-    asset_id: fake-credit-alert
-    interactions:
-      - id: spot-fake-alert-clues
-        type: hotspot
-        prompt: Select all three areas on the evidence screen that prove this credit
-          alert cannot be trusted.
-        asset_id: fake-credit-alert
-        response_required: true
-        hotspots:
-          - id: unofficial-sender-id
-            label: Unofficial SMS sender ID (BankAlert from a personal mobile number)
-            region:
-              x: 6
-              y: 24
-              width: 41
-              height: 11
-          - id: altered-sms-balance
-            label: Future timestamp and impossible available balance that omits the opening
-              balance
-            region:
-              x: 6
-              y: 38
-              width: 41
-              height: 29
-          - id: core-ledger-zero-inflow
-            label: Live core banking ledger shows NGN 0.00 inflow and no matching NIP
-              reference
-            region:
-              x: 52
-              y: 29
-              width: 42
-              height: 33
-      - id: decide-voucher-release
-        type: single_choice
-        prompt: How should you respond to the buyer insisting on immediate voucher
-          release?
-        response_required: true
-        options:
-          - id: release-with-id-copy
-            label: Photocopy the buyer’s ID card and release the vouchers now so they do not
-              miss their flight
-          - id: hold-until-ledger-settles
-            label: Decline release until cleared funds appear in the live core settlement
-              ledger, and alert the Branch Operations Supervisor and Fraud Desk
-          - id: release-half-order
-            label: Release half the vouchers as goodwill while waiting for the NIP transfer
-              to appear later
-          - id: accept-printed-receipt
-            label: Ask the buyer to WhatsApp their transfer receipt PDF and release once it
-              looks clear
-    next_scene_id: mission-complete
-  - id: mission-complete
-    type: terminal
-    title: Settlement Integrity Protected
-    body: Your assessment is recorded. Review the feedback to reinforce strict
-      ledger-first payment verification at branch and merchant desks.
+- id: triage-queue
+  type: challenge
+  title: Branch & Merchant Settlement Blitz
+  body: Fraudsters now use realistic fake bank-alert apps and delayed-clearing tricks. Triage 5 settlement
+    advices before authorizing dispatch or cash release.
+  next_scene_id: debrief
+  interactions:
+  - id: inbox-blitz
+    type: triage_blitz
+    prompt: Decide whether each payment confirmation is Safe to Release, Requires Core Ledger Verification,
+      or Fraud / Block & Report.
+    response_required: true
+    verdicts:
+    - id: safe
+      label: Approve / Safe
+      tone: safe
+    - id: verify
+      label: Verify Out-of-Band
+      tone: warn
+    - id: quarantine
+      label: Block & Report
+      tone: danger
+    cards:
+    - id: card-1
+      channel: SMS
+      sender: +234 816 552 9011 (Personal Mobile)
+      subject: 'Credit Alert: NGN 4,850,000.00 CR'
+      snippet: 'Customer shows SMS saying ''Acct Credited NGN4,850,000 Avail Bal: ***'' but core banking
+        shows zero credit.'
+      timestamp: '12:04'
+    - id: card-2
+      channel: Core Ledger
+      sender: NIBSS NIP Settled Ledger
+      subject: NIP Session 0000142612111201 — CLEARED
+      snippet: ₦1,250,000.00 confirmed in Available Balance on internal core banking screen; payer name
+        matches invoice.
+      timestamp: '12:06'
+    - id: card-3
+      channel: Email
+      sender: transfers@partner-clearing.ng
+      subject: SWIFT MT103 PDF Advice Attached ($42,000)
+      snippet: Customer insists goods leave the warehouse today based on an emailed MT103 PDF before funds
+        reflect in Nostro.
+      timestamp: '12:09'
+    - id: card-4
+      channel: WhatsApp
+      sender: VIP Buyer (Walk-in)
+      subject: Bank App Receipt Screenshot — 'Transfer Successful'
+      snippet: Shows a cropped screenshot with an edited timestamp and missing NIP 30-digit session reference;
+        merchant portal shows nothing.
+      timestamp: '12:11'
+    - id: card-5
+      channel: Core Ledger
+      sender: Branch Cheque Deposit Slip
+      subject: Ledger Balance +₦3.2M / Available Balance ₦0.00
+      snippet: Third-party cheque deposited 10 minutes ago—Ledger Balance rose, but Available Balance
+        is unchanged pending T+1 clearing.
+      timestamp: '12:14'
+- id: debrief
+  type: terminal
+  title: Fake Credit Alerts Stopped
+  body: Fake alert generator apps mimic major Nigerian and African bank SMS templates down to the exact
+    punctuation. Only a cleared, reconciled entry on your bank's official core ledger counts as paid.

@@ -1,39 +1,23 @@
 mission_id: midnight-mfa-push-bomb
-mission_version: 1.0.0
+mission_version: 2.0.0
 scoring:
   max_raw_score: 100
   normalization: linear_to_100
   unanswered_policy: zero_for_interaction
 interactions:
-  spot-indicators:
-    response_type: hotspot_ids
+  inbox-blitz:
+    response_type: card_verdicts
     scoring:
-      mode: hotspot_selection
-      points: 45
-      required_evidence_ids:
-      - repeated-uninitiated-push
-      - caller-asks-approve
-      - compromised-password-signal
-      partial_credit:
-        enabled: true
-        points_per_required_item: 15
+      mode: per_card_verdict
+      points_per_card: 20
+      expected_verdicts:
+        card-1: quarantine
+        card-2: safe
+        card-3: quarantine
+        card-4: quarantine
+        card-5: verify
     feedback:
-      correct: Well spotted. You identified all three red flags in Midnight Push-Bombing
-        & Fake Helpdesk.
-      partial: Good start — review all three highlighted evidence cards to make sure
-        you didn't miss a subtle warning sign.
-      incorrect: Inspect each of the three highlighted evidence cards closely — attackers
-        combine technical clues with urgency.
-  choose-safe-action:
-    response_type: option_id
-    scoring:
-      mode: single_correct
-      points: 55
-      correct_option_id: deny-reset-report
-    feedback:
-      correct: Correct. Legitimate IT will NEVER ask you to approve an MFA prompt
-        or read a number-matching digit. Deny, change your password, and escalate
-        immediately.
-      incorrect: Unsafe choice. Correct. Legitimate IT will NEVER ask you to approve
-        an MFA prompt or read a number-matching digit. Deny, change your password,
-        and escalate immediately.
+      all_correct: Clean identity defence — zero unauthorized MFA approvals!
+      partial: Mostly solid, but review the ambiguous device alerts carefully.
+      incorrect: Never approve an unexpected MFA prompt—report push bombing and rotate your password at
+        once.

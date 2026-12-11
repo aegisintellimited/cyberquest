@@ -1,41 +1,23 @@
 mission_id: fake-audit-compliance-notice
-mission_version: 1.0.0
+mission_version: 2.0.0
 scoring:
   max_raw_score: 100
   normalization: linear_to_100
   unanswered_policy: zero_for_interaction
 interactions:
-  inspect-audit-red-flags:
-    response_type: evidence_ids
+  containment-order:
+    response_type: ordered_step_ids
     scoring:
-      mode: all_required
-      points: 45
-      required_evidence_ids:
-        - spoofed-audit-domain-replyto
-        - coercive-kyc-admin-demand
-        - external-filedrop-link
-      partial_credit:
-        enabled: true
-        points_per_required_item: 15
+      mode: sequence_exact_and_position
+      points_per_step: 20
+      expected_order:
+      - step-1
+      - step-2
+      - step-3
+      - step-4
+      - step-5
     feedback:
-      correct: Outstanding. Legitimate external auditors and oversight bodies never
-        demand unencrypted bulk customer KYC and Active Directory exports to a
-        random .xyz drop link on a 4-hour threat.
-      partial: "You caught part of the deception—inspect all three areas: the
-        mismatched sender/Reply-To domains, the coercive demand for raw KYC and
-        admin lists, and the external .xyz upload link."
-      incorrect: Examine the email headers, the extreme scope of unencrypted data
-        demanded, and the third-party .xyz portal link.
-  choose-audit-escalation:
-    response_type: option_id
-    scoring:
-      mode: single_correct
-      points: 55
-      correct_option_id: do-not-upload-escalate-audit-compliance
-    feedback:
-      correct: Correct. External inspection or audit correspondence must always be
-        routed through Compliance, Internal Audit, and InfoSec for official
-        channel verification—never fulfilled ad hoc.
-      incorrect: Unsafe. Uploading even a sample leaks sensitive customer data,
-        replying confirms an active target, and deleting silently prevents
-        InfoSec from blocking the campaign for other departments.
+      all_correct: Textbook regulatory governance — zero data exposed and full threat intel preserved!
+      partial: Good judgment—check the ideal sequence between preserving evidence and blocking domains.
+      incorrect: Always pause all data exports first, preserve headers, and route strictly through Chief
+        Compliance & SOC.

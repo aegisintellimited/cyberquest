@@ -1,79 +1,87 @@
-content_schema_version: "0.1"
+content_schema_version: '0.1'
 id: internal-it-staff-impersonation
-version: 1.0.0
+version: 2.0.0
 content_license: CC-BY-4.0
-title: The Head Office IT Upgrade Call
-description: Defend a branch workstation against an attacker posing as Head
-  Office IT Support requesting remote-access software and your MFA token.
+title: 'Head Office IT: AnyDesk & MFA Push Call'
+description: Counter an attacker posing as Head Office IT Support on Teams/chat trying to install AnyDesk
+  remote access and capture your MFA approval.
+difficulty: standard
+category: IT Helpdesk & RMM Fraud
 estimated_minutes: 4
+time_limit_seconds: 300
 learning_objectives:
-  - Spot unverified internal IT support requests that lack an official Service
-    Desk ticket number
-  - Recognise the danger of installing remote-administration tools from external
-    lookalike URLs
-  - Protect hardware token and 6-digit MFA codes strictly—legitimate IT staff
-    never ask for them
-start_scene_id: investigate-it-call
+- Spot the 'External' badge and lookalike domain on Teams/Slack chats impersonating internal IT.
+- Never install unapproved RMM tools (AnyDesk, TeamViewer, RustDesk) or accept unsolicited MFA prompts.
+- Verify every IT intervention against an existing ServiceNow/Jira ticket via official helpdesk channels.
+start_scene_id: live-confrontation
 scenes:
-  - id: investigate-it-call
-    type: investigation
-    title: Unsolicited "Core Banking IT" Patch
-    body: During peak branch hours in Port Harcourt, an unverified caller claiming
-      to be "Tunde from Head Office Core Banking IT" pings you to download a
-      remote-support executable from an external domain and read out your
-      6-digit hardware token code. Inspect the chat window and choose your
-      response.
-    asset_id: it-impersonation-chat
-    interactions:
-      - id: spot-it-impersonation-clues
-        type: hotspot
-        prompt: Select all three areas on the workstation screen that reveal this IT
-          support call is an attack.
-        asset_id: it-impersonation-chat
-        response_required: true
-        hotspots:
-          - id: external-guest-no-ticket
-            label: External/unverified guest tag, withheld phone ID, and no logged IT
-              Service Desk ticket
-            region:
-              x: 7
-              y: 20
-              width: 86
-              height: 14
-          - id: unapproved-remote-exe
-            label: External lookalike download link (.net .exe) telling you to bypass
-              endpoint warnings
-            region:
-              x: 7
-              y: 36
-              width: 86
-              height: 21
-          - id: mfa-token-harvest
-            label: Direct demand to read out your 6-digit Core Banking hardware token / MFA
-              code
-            region:
-              x: 7
-              y: 59
-              width: 86
-              height: 19
-      - id: choose-it-response
-        type: single_choice
-        prompt: What should you do right away?
-        response_required: true
-        options:
-          - id: install-tool-keep-token
-            label: Install the remote tool so they can check the queue, but refuse to share
-              your hardware token
-          - id: refuse-verify-service-desk
-            label: Refuse both the download and MFA code, end the call, verify independently
-              with the official IT Service Desk, and report the impersonation to
-              InfoSec
-          - id: ask-colleague-to-test-link
-            label: Forward the download link to a branch colleague to see if their
-              workstation opens it cleanly
-    next_scene_id: mission-complete
-  - id: mission-complete
-    type: terminal
-    title: Workstation & Credentials Secured
-    body: Your choices have been recorded. Review the feedback to maintain strict
-      zero-trust habits against IT support impersonation.
+- id: live-confrontation
+  type: challenge
+  title: Live Helpdesk Impersonation Chat
+  body: An external Teams chat labeled 'IT ServiceDesk' contacts you claiming your workstation missed
+    a critical CrowdStrike/Defender patch and asks you to run a quick AnyDesk link.
+  next_scene_id: debrief
+  interactions:
+  - id: chat-defence
+    type: chat_confrontation
+    prompt: Navigate all 3 messages from the fake IT technician safely.
+    channel: teams
+    sender_name: IT ServiceDesk — Chuka (External)
+    sender_handle: it-support@bank-helpdesk-ng.com · External Tag
+    avatar_initials: IT
+    response_required: true
+    turns:
+    - id: turn-1
+      incoming_message: Hi, this is Chuka from Head Office IT. Your laptop failed last night's security
+        patch and will lose VPN access in 20 mins. Please download AnyDesk from quick-patch-support.org
+        and share the 9-digit code.
+      timestamp: '11:05'
+      replies:
+      - id: r-1-1
+        label: I see an 'External' label on your account and have no open ticket. I do not install third-party
+          remote tools—please log an official ServiceDesk ticket.
+        attacker_pushback: Oh that External tag is just because I'm on our backup cloud tenant! Don't
+          worry, just click Approve on the MFA prompt I sent.
+      - id: r-1-2
+        label: Downloading AnyDesk now—what is the fastest way to share the code?
+        attacker_pushback: Just paste the 9-digit session code here and leave your mouse untouched.
+      - id: r-1-3
+        label: Can you remote in during my lunch break instead?
+        attacker_pushback: Sure, install AnyDesk now and leave your laptop unlocked at 1pm.
+    - id: turn-2
+      incoming_message: No problem skipping AnyDesk—I'll push the patch remotely via Entra ID. Just tap
+        'Approve' and enter number 47 on your Microsoft Authenticator app right now.
+      timestamp: '11:07'
+      replies:
+      - id: r-2-1
+        label: Tap Approve and enter 47 so the patch finishes quickly.
+        attacker_pushback: '[Attacker completes MFA sign-in and registers rogue device]'
+      - id: r-2-2
+        label: Tap 'Deny / I didn't sign in' on Authenticator—IT never needs my MFA approval to deploy
+          endpoint patches.
+        attacker_pushback: Wait, why did you deny it? Just give me your Windows password so I can close
+          the ticket.
+      - id: r-2-3
+        label: Ignore the prompt and close the chat without telling anyone.
+        attacker_pushback: '[Attacker continues targeting other colleagues in your branch]'
+    - id: turn-3
+      incoming_message: Okay last option—just confirm your username and temporary password reset link
+        from your inbox so I can clear the compliance flag.
+      timestamp: '11:09'
+      replies:
+      - id: r-3-1
+        label: Report the external Teams account and unsolicited MFA prompt to SOC immediately via the
+          official IT Security hotline/portal.
+        attacker_pushback: '[SOC blocks external tenant domain and alerts staff]'
+      - id: r-3-2
+        label: Reply telling them to ask my line manager instead.
+        attacker_pushback: '[Attacker pivots to impersonating you with your manager]'
+      - id: r-3-3
+        label: Forward them the password reset link since it expires anyway.
+        attacker_pushback: '[Account compromised immediately]'
+- id: debrief
+  type: terminal
+  title: Fake IT RMM Takeover Blocked
+  body: Helpdesk impersonation using AnyDesk/Quick Assist is one of the fastest-growing initial access
+    vectors in banking ransomware attacks. Real IT never contacts you from an 'External' handle or asks
+    you to approve an MFA prompt.

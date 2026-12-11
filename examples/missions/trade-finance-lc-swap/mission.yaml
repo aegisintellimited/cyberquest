@@ -3,8 +3,8 @@ id: trade-finance-lc-swap
 version: 1.0.0
 content_license: CC-BY-4.0
 title: Trade Finance & Letter-of-Credit Swap
-description: Detect forged beneficiary amendment letters targeting import/export and
-  corporate trade-finance desks.
+description: Detect forged beneficiary amendment letters targeting import/export and corporate trade-finance
+  desks.
 estimated_minutes: 4
 learning_objectives:
 - Spot key indicators of trade finance & letter-of-credit swap
@@ -15,9 +15,8 @@ scenes:
 - id: investigate-evidence
   type: investigation
   title: Trade Finance & Letter-of-Credit Swap
-  body: Trade Operations receives a polished PDF amendment from an overseas equipment
-    supplier requesting that USD 185,000 under a trade invoice be routed to a new
-    intermediary bank in a different jurisdiction.
+  body: Trade Operations receives a polished PDF amendment from an overseas equipment supplier requesting
+    that USD 185,000 under a trade invoice be routed to a new intermediary bank in a different jurisdiction.
   asset_id: trade-finance-lc-swap-evidence
   interactions:
   - id: spot-indicators
@@ -55,8 +54,8 @@ scenes:
     - id: pay-avoid-demurrage
       label: Release funds immediately to avoid port demurrage fees
     - id: require-swift-callback
-      label: Hold payment, require authenticated bank-to-bank SWIFT confirmation,
-        and verify via the exporter's registered master contact
+      label: Hold payment, require authenticated bank-to-bank SWIFT confirmation, and verify via the exporter's
+        registered master contact
     - id: trust-letterhead
       label: Accept the change because the PDF carries the exporter's stamp and logo
     - id: email-confirm
@@ -65,5 +64,7 @@ scenes:
 - id: mission-complete
   type: terminal
   title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce these defensive
+    habits.
+difficulty: advanced
+category: Vendor & Invoice Fraud

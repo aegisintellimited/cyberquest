@@ -3,8 +3,8 @@ id: fake-browser-patch-popup
 version: 1.0.0
 content_license: CC-BY-4.0
 title: Fake Browser & PDF Reader Patch Trap
-description: Spot 'ClickFix' and fake Chrome/Edge/Adobe update overlays that trick
-  users into running PowerShell or trojan installers.
+description: Spot 'ClickFix' and fake Chrome/Edge/Adobe update overlays that trick users into running
+  PowerShell or trojan installers.
 estimated_minutes: 4
 learning_objectives:
 - Spot key indicators of fake browser & pdf reader patch trap
@@ -15,9 +15,8 @@ scenes:
 - id: investigate-evidence
   type: investigation
   title: Fake Browser & PDF Reader Patch Trap
-  body: While visiting a compromised industry blog, a convincing modal claims Chrome/Edge
-    failed a security check and instructs you to click 'Copy Fix' then press Win+R
-    and Paste to update.
+  body: While visiting a compromised industry blog, a convincing modal claims Chrome/Edge failed a security
+    check and instructs you to click 'Copy Fix' then press Win+R and Paste to update.
   asset_id: fake-browser-patch-popup-evidence
   interactions:
   - id: spot-indicators
@@ -57,13 +56,15 @@ scenes:
     - id: download-update-exe
       label: Download and run the 'BrowserUpdate.exe' file on your desktop
     - id: close-tab-report
-      label: Close the browser tab immediately, never paste website commands into
-        Run/Terminal or download installers, and notify IT Security
+      label: Close the browser tab immediately, never paste website commands into Run/Terminal or download
+        installers, and notify IT Security
     - id: ask-colleague-test
       label: Send the URL to a teammate to see if they get the same warning
   next_scene_id: mission-complete
 - id: mission-complete
   type: terminal
   title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce these defensive
+    habits.
+difficulty: beginner
+category: Endpoint & Browser Security

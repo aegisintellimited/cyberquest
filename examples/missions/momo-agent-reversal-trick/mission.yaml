@@ -1,69 +1,84 @@
 content_schema_version: '0.1'
 id: momo-agent-reversal-trick
-version: 1.0.0
+version: 2.0.0
 content_license: CC-BY-4.0
-title: Mobile Money 'Accidental Transfer' Scam
-description: Defeat social engineering targeting mobile-money / M-Pesa / MoMo users
-  with fake SMS credit alerts and frantic refund pleas.
+title: Mobile Money Agent Reversal Trick
+description: Counter a smooth-talking mobile money fraudster attempting a fake wrong-transfer reversal
+  and USSD wallet drain.
+difficulty: beginner
+category: Mobile Money & Payments
 estimated_minutes: 4
+time_limit_seconds: 300
 learning_objectives:
-- Spot key indicators of mobile money 'accidental transfer' scam
-- Recognize psychological urgency, authority, or trust manipulation
-- Take the verified out-of-band protective and reporting action
-start_scene_id: investigate-evidence
+- Never refund 'accidental transfers' based on forwarded SMS alerts—verify settled ledger balance first.
+- Never dial USSD codes or click 'reversal links' sent by a stranger.
+- Direct all genuine wrong-transfer disputes through the payment provider's official support reversal
+  desk.
+start_scene_id: live-confrontation
 scenes:
-- id: investigate-evidence
-  type: investigation
-  title: Mobile Money 'Accidental Transfer' Scam
-  body: You receive an SMS looking like a mobile-money deposit, followed immediately
-    by a distressed caller begging you to refund the money to a different number for
-    a hospital emergency.
-  asset_id: momo-agent-reversal-trick-evidence
+- id: live-confrontation
+  type: challenge
+  title: Fake Wrong-Transfer Reversal Chat
+  body: A stranger messages you claiming they accidentally sent ₦95,000 to your corporate/agent mobile
+    money wallet and forwards a convincing SMS alert begging for an instant refund to a different number.
+  next_scene_id: debrief
   interactions:
-  - id: spot-indicators
-    type: hotspot
-    prompt: Select all three warning signs in the evidence below.
-    asset_id: momo-agent-reversal-trick-evidence
+  - id: chat-defence
+    type: chat_confrontation
+    prompt: Respond across all 3 turns without losing funds to the fake-alert reversal trick.
+    channel: whatsapp
+    sender_name: Unknown Customer (Wrong Transfer)
+    sender_handle: +234 805 ••• 1190 · External
+    avatar_initials: MM
     response_required: true
-    hotspots:
-    - id: personal-sender-sms
-      label: Credit SMS came from a normal 11-digit mobile number, not official shortcode
-      region:
-        x: 5
-        y: 21
-        width: 90
-        height: 19
-    - id: wallet-balance-unchanged
-      label: Actual wallet balance inside the official app has not increased
-      region:
-        x: 5
-        y: 43
-        width: 90
-        height: 20
-    - id: different-refund-number
-      label: Caller pressures for an instant refund to a third-party number
-      region:
-        x: 5
-        y: 66
-        width: 90
-        height: 20
-  - id: choose-safe-action
-    type: single_choice
-    prompt: What is the safest next step?
-    response_required: true
-    options:
-    - id: refund-immediately
-      label: Refund the money right away because you saw the SMS alert
-    - id: send-half-back
-      label: Send half the amount to help with the emergency and check later
-    - id: read-pin-to-caller
-      label: Follow the caller's USSD prompt to 'auto-reverse' the transaction
-    - id: verify-official-app
-      label: Check your actual balance inside the official mobile-money app/USSD menu
-        — never refund based on an SMS or emotional call
-  next_scene_id: mission-complete
-- id: mission-complete
+    turns:
+    - id: turn-1
+      incoming_message: Please help me! I mistakenly sent ₦95,000 for my mother's hospital bill to your
+        wallet. Here is the SMS alert screenshot. Please send it back to 0809-441-2201 urgently!
+      timestamp: '16:05'
+      replies:
+      - id: r-1-1
+        label: Let me verify my actual settled ledger balance inside the official app first—I never refund
+          based on forwarded SMS alerts, and any genuine reversal must go through official provider support.
+        attacker_pushback: My mother is in emergency! The alert already dropped—just refund ₦80k and keep
+          ₦15k for your trouble!
+      - id: r-1-2
+        label: Oh sorry about that! I'll transfer ₦95,000 to 0809-441-2201 right away.
+        attacker_pushback: '[No real funds ever arrived—you just lost ₦95,000]'
+      - id: r-1-3
+        label: Send me your BVN and bank details so I can refund you.
+        attacker_pushback: Just use 0809-441-2201, no need for paperwork.
+    - id: turn-2
+      incoming_message: If your app hasn't refreshed yet, just click https://momo-instant-reverse.ng/claim
+        and enter your wallet PIN to pull the pending credit into your balance.
+      timestamp: '16:07'
+      replies:
+      - id: r-2-1
+        label: Open the link to see if a pending transfer is stuck.
+        attacker_pushback: '[Phishing portal steals your wallet PIN and OTP]'
+      - id: r-2-2
+        label: Never click third-party 'reversal links' or enter a wallet PIN outside the official app.
+          My ledger shows zero credit—contact your provider's official dispute desk.
+        attacker_pushback: Okay fine, just dial *737*2*95000*08094412201# to cancel the pending trace.
+      - id: r-2-3
+        label: Enter a wrong PIN first to test the website.
+        attacker_pushback: '[Credential harvesting site still captures your phone & session]'
+    - id: turn-3
+      incoming_message: Just dial *737*2*95000*08094412201#—it's a cancellation code, not a transfer!
+      timestamp: '16:09'
+      replies:
+      - id: r-3-1
+        label: That USSD string is a direct ₦95,000 transfer! Block and report the number and phishing
+          domain to Fraud Ops immediately.
+        attacker_pushback: '[Scammer blocked; phishing URL reported]'
+      - id: r-3-2
+        label: Dial it halfway to see what menu pops up.
+        attacker_pushback: '[Risk of accidental PIN confirmation]'
+      - id: r-3-3
+        label: Refund ₦10,000 so they stop messaging.
+        attacker_pushback: '[Fraudster keeps pressuring for the remaining ₦85,000]'
+- id: debrief
   type: terminal
-  title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  title: MoMo Reversal Trick Blocked
+  body: Fake SMS credit alerts (often sent from ordinary numbers spoofing bank sender IDs) combined with
+    emotional urgency trick thousands of staff and agents into sending their own real money to fraudsters.

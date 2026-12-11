@@ -1,39 +1,23 @@
 mission_id: misdirected-kyc-attachment
-mission_version: 1.0.0
+mission_version: 2.0.0
 scoring:
   max_raw_score: 100
   normalization: linear_to_100
   unanswered_policy: zero_for_interaction
 interactions:
-  spot-indicators:
-    response_type: hotspot_ids
+  containment-order:
+    response_type: ordered_step_ids
     scoring:
-      mode: hotspot_selection
-      points: 45
-      required_evidence_ids:
-      - external-autocomplete
-      - unencrypted-bulk-pii
-      - over-collection-scope
-      partial_credit:
-        enabled: true
-        points_per_required_item: 15
+      mode: sequence_exact_and_position
+      points_per_step: 20
+      expected_order:
+      - step-1
+      - step-2
+      - step-3
+      - step-4
+      - step-5
     feedback:
-      correct: Well spotted. You identified all three red flags in The Auto-Complete
-        KYC Data Leak.
-      partial: Good start — review all three highlighted evidence cards to make sure
-        you didn't miss a subtle warning sign.
-      incorrect: Inspect each of the three highlighted evidence cards closely — attackers
-        combine technical clues with urgency.
-  choose-safe-action:
-    response_type: option_id
-    scoring:
-      mode: single_correct
-      points: 55
-      correct_option_id: stop-filter-encrypt
-    feedback:
-      correct: 'Correct. Misdirected email is one of the #1 reportable data-protection
-        breaches under NDPA, Kenya DPA, and GDPR. Pause, verify recipients, minimize
-        data, and encrypt.'
-      incorrect: 'Unsafe choice. Correct. Misdirected email is one of the #1 reportable
-        data-protection breaches under NDPA, Kenya DPA, and GDPR. Pause, verify recipients,
-        minimize data, and encrypt.'
+      all_correct: Exact textbook containment — link killed first, access logs checked, DPO informed!
+      partial: Good steps—remember to disable the live public link before anything else.
+      incorrect: Kill the anonymous share link immediately, inspect access logs, then escalate to DPO
+        and harden sharing defaults.

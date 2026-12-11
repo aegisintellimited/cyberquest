@@ -3,8 +3,8 @@ id: escrow-real-estate-hijack
 version: 1.0.0
 content_license: CC-BY-4.0
 title: Hijacked Property & Escrow Closing Thread
-description: Spot a classic man-in-the-mailbox attack intercepting high-value lease,
-  property, or corporate escrow closing instructions.
+description: Spot a classic man-in-the-mailbox attack intercepting high-value lease, property, or corporate
+  escrow closing instructions.
 estimated_minutes: 4
 learning_objectives:
 - Spot key indicators of hijacked property & escrow closing thread
@@ -15,9 +15,8 @@ scenes:
 - id: investigate-evidence
   type: investigation
   title: Hijacked Property & Escrow Closing Thread
-  body: On closing morning for a new branch office lease, an email in the solicitor's
-    thread announces 'updated escrow account instructions' due to a clearing bank
-    maintenance window.
+  body: On closing morning for a new branch office lease, an email in the solicitor's thread announces
+    'updated escrow account instructions' due to a clearing bank maintenance window.
   asset_id: escrow-real-estate-hijack-evidence
   interactions:
   - id: spot-indicators
@@ -57,13 +56,15 @@ scenes:
     - id: wire-before-deadline
       label: Wire the deposit right away so you don't lose the branch property
     - id: call-known-solicitor
-      label: Halt the closing payment and verify escrow instructions in person or
-        by calling the solicitor's previously verified office line
+      label: Halt the closing payment and verify escrow instructions in person or by calling the solicitor's
+        previously verified office line
     - id: reply-cc-all
       label: Hit Reply All asking everyone if the new account is genuine
   next_scene_id: mission-complete
 - id: mission-complete
   type: terminal
   title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce these defensive
+    habits.
+difficulty: advanced
+category: Vendor & Invoice Fraud

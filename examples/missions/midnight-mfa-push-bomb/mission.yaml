@@ -1,69 +1,75 @@
 content_schema_version: '0.1'
 id: midnight-mfa-push-bomb
-version: 1.0.0
+version: 2.0.0
 content_license: CC-BY-4.0
-title: Midnight Push-Bombing & Fake Helpdesk
-description: Stop an MFA fatigue attack where a thief spams push approvals at night
-  and then calls pretending to be IT Security.
-estimated_minutes: 4
+title: Midnight MFA Push Bombing Blitz
+description: Triage 5 authentication and MFA alerts—separating your own legitimate logins from push-bombing
+  fatigue attacks and rogue device registrations.
+difficulty: standard
+category: MFA & Identity
+estimated_minutes: 3
+time_limit_seconds: 240
 learning_objectives:
-- Spot key indicators of midnight push-bombing & fake helpdesk
-- Recognize psychological urgency, authority, or trust manipulation
-- Take the verified out-of-band protective and reporting action
-start_scene_id: investigate-evidence
+- Deny unsolicited MFA prompts immediately and treat repeated push bombs as confirmed password compromise.
+- Spot impossible travel and unfamiliar OS/device registrations.
+- Trigger an immediate password reset + session revocation after any MFA fatigue attack.
+start_scene_id: triage-queue
 scenes:
-- id: investigate-evidence
-  type: investigation
-  title: Midnight Push-Bombing & Fake Helpdesk
-  body: Nine MFA approval prompts hit your phone in three minutes while you are at
-    home. Then an unknown caller claiming to be IT Security says 'Tap Approve once
-    so I can clear the stuck loop.'
-  asset_id: midnight-mfa-push-bomb-evidence
+- id: triage-queue
+  type: challenge
+  title: Authenticator & Login Alert Blitz
+  body: Attackers with stolen passwords spam MFA push prompts late at night hoping you tap 'Approve' just
+    to stop the buzzing. Triage all 5 identity alerts.
+  next_scene_id: debrief
   interactions:
-  - id: spot-indicators
-    type: hotspot
-    prompt: Select all three warning signs in the evidence below.
-    asset_id: midnight-mfa-push-bomb-evidence
+  - id: inbox-blitz
+    type: triage_blitz
+    prompt: Classify each login or MFA alert rapidly.
     response_required: true
-    hotspots:
-    - id: repeated-uninitiated-push
-      label: Nine login prompts fired when you are not signing in
-      region:
-        x: 5
-        y: 21
-        width: 90
-        height: 19
-    - id: caller-asks-approve
-      label: Caller claiming to be IT asks you to tap Approve
-      region:
-        x: 5
-        y: 43
-        width: 90
-        height: 20
-    - id: compromised-password-signal
-      label: Push prompts mean the attacker already has your password
-      region:
-        x: 5
-        y: 66
-        width: 90
-        height: 20
-  - id: choose-safe-action
-    type: single_choice
-    prompt: What is the safest next step?
-    response_required: true
-    options:
-    - id: approve-to-stop-buzzing
-      label: Tap Approve once so the alerts stop and check in the morning
-    - id: read-number-match
-      label: Read the 2-digit number-matching code to the caller to clear the queue
-    - id: put-phone-silent
-      label: Mute your phone and ignore it without changing your password
-    - id: deny-reset-report
-      label: Tap Deny / 'It wasn't me', hang up immediately, change your corporate
-        password, and alert Security Operations
-  next_scene_id: mission-complete
-- id: mission-complete
+    verdicts:
+    - id: safe
+      label: Approve / Safe
+      tone: safe
+    - id: verify
+      label: Verify Out-of-Band
+      tone: warn
+    - id: quarantine
+      label: Block & Report
+      tone: danger
+    cards:
+    - id: card-1
+      channel: MFA
+      sender: 'Authenticator Push #1–#7'
+      subject: Sign-in request — Windows 10 / Ashburn, US (23:44 WAT)
+      snippet: Seven back-to-back prompts while your laptop is powered off in your bag.
+      timestamp: '23:44'
+    - id: card-2
+      channel: MFA
+      sender: Authenticator Number Match
+      subject: Sign-in request — Your MacBook / Lagos (08:30 WAT)
+      snippet: Triggered 2 seconds after you typed your password into your bank's SSO portal; number 62
+        matches your screen.
+      timestamp: 08:30
+    - id: card-3
+      channel: SMS
+      sender: IT-SECURITY-ALERT
+      subject: We noticed MFA spam on your account—tap to disable
+      snippet: Follow-up SMS offering a '1-click MFA reset' at https://mfa-stop-spam.co/reset.
+      timestamp: '23:48'
+    - id: card-4
+      channel: Email
+      sender: no-reply@microsoft.com
+      subject: New MFA device 'iPhone 15 Pro' added to your account
+      snippet: You use an Android phone and did not enroll an iPhone today.
+      timestamp: '23:50'
+    - id: card-5
+      channel: Teams
+      sender: Colleague (Operations)
+      subject: Did you just get a weird VPN login prompt?
+      snippet: Colleague asks if IT is running a VPN migration tonight after seeing an alert.
+      timestamp: '23:52'
+- id: debrief
   type: terminal
-  title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  title: MFA Push Bomb Neutralized
+  body: If you receive an MFA prompt you didn't trigger, an attacker ALREADY has your password. Deny the
+    prompt, report it to SOC, and rotate your password immediately.

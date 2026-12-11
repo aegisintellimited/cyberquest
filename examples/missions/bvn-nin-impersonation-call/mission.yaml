@@ -1,72 +1,86 @@
-content_schema_version: "0.1"
+content_schema_version: '0.1'
 id: bvn-nin-impersonation-call
-version: 1.0.0
+version: 2.0.0
 content_license: CC-BY-4.0
-title: Verify Your BVN to Unblock
-description: Detect an impersonated internal KYC escalation demanding a
-  customer’s BVN, NIN slip, and live OTP over WhatsApp.
+title: Verify Your BVN & Live OTP Escalation
+description: Defend customer and staff identity in a 3-turn WhatsApp/call confrontation against a fake
+  Central Compliance KYC officer demanding BVN, NIN slip, and live OTP.
+difficulty: standard
+category: Identity & KYC Fraud
 estimated_minutes: 4
+time_limit_seconds: 300
 learning_objectives:
-  - Identify fake internal KYC escalations attempting to harvest customer BVN,
-    NIN, and OTP credentials
-  - Recognise why personal messaging apps and live OTP forwarding violate
-    customer data protection controls
-  - Verify internal escalations solely through the official CRM ticket queue and
-    staff directory
-start_scene_id: review-kyc-message
+- Never transmit customer BVN, NIN slips, or KYC documents over unapproved personal chat channels.
+- Recognize that no regulator or internal compliance desk ever asks for a live OTP.
+- Escalate coercive compliance impersonation attempts through internal ticket channels.
+start_scene_id: live-confrontation
 scenes:
-  - id: review-kyc-message
-    type: investigation
-    title: Urgent "Head Office KYC" WhatsApp
-    body: You are on the Customer Service desk at Apex Trust Bank when a WhatsApp
-      message arrives from an unfamiliar number claiming to be "Mr. Segun from
-      Head Office KYC Desk". They demand a customer’s full BVN, NIN slip, date
-      of birth, and a live OTP within 25 minutes. Review the message and choose
-      your next step.
-    asset_id: bvn-kyc-escalation
-    interactions:
-      - id: flag-kyc-scam-areas
-        type: hotspot
-        prompt: Select both areas on the message that indicate an impersonation and
-          customer data theft attempt.
-        asset_id: bvn-kyc-escalation
-        response_required: true
-        hotspots:
-          - id: unverified-whatsapp-channel
-            label: Unverified personal WhatsApp number with no official CRM ticket reference
-            region:
-              x: 8
-              y: 21
-              width: 84
-              height: 12
-          - id: bvn-nin-otp-demand
-            label: Urgent demand for full BVN, NIN slip, and customer’s live 6-digit OTP
-            region:
-              x: 8
-              y: 36
-              width: 84
-              height: 33
-      - id: choose-kyc-response
-        type: single_choice
-        prompt: What is the safest and compliant response to this request?
-        response_required: true
-        options:
-          - id: send-bvn-without-otp
-            label: Send only the customer’s BVN and NIN slip on WhatsApp, but withhold the
-              OTP
-          - id: refuse-verify-via-crm-report
-            label: Refuse to share any customer data or request an OTP; verify independently
-              via the internal KYC team directory/CRM queue and report the
-              attempt to InfoSec
-          - id: ask-caller-staff-id-whatsapp
-            label: Reply on WhatsApp asking Mr. Segun to send a photo of his staff ID card
-              before sharing the customer details
-          - id: call-customer-for-otp
-            label: Call the customer to explain the 4:00 PM deadline and collect the OTP on
-              behalf of Head Office
-    next_scene_id: mission-complete
-  - id: mission-complete
-    type: terminal
-    title: Customer Identity Protected
-    body: Your response has been logged. Review the feedback to reinforce strict
-      protection of BVN, NIN, and one-time passcodes.
+- id: live-confrontation
+  type: challenge
+  title: Live KYC Impersonation Confrontation
+  body: A WhatsApp account using a stolen bank compliance logo claims a high-value customer account will
+    be frozen in 15 minutes unless you forward the customer's BVN, NIN slip, and read out the OTP sent
+    to your staff phone.
+  next_scene_id: debrief
+  interactions:
+  - id: chat-defence
+    type: chat_confrontation
+    prompt: Handle each escalation from the impersonator without exposing customer PII or authentication
+      codes.
+    channel: whatsapp
+    sender_name: CBN / Compliance KYC Desk
+    sender_handle: +234 701 ••• 3319 · Unverified Business Account
+    avatar_initials: KY
+    response_required: true
+    turns:
+    - id: turn-1
+      incoming_message: 'Urgent Compliance Directive: Customer #449102 has a Tier-3 BVN mismatch. Send
+        their NIN slip and BVN printout here within 15 minutes or their account is auto-restricted.'
+      timestamp: '10:14'
+      replies:
+      - id: r-1-1
+        label: Export the customer's NIN/BVN PDF from core banking and attach it here quickly.
+        attacker_pushback: Thanks. Now I also need to verify your branch officer session with an OTP.
+      - id: r-1-2
+        label: Customer KYC files are strictly prohibited on WhatsApp. Please log a formal request in
+          the internal Compliance Portal and I will verify via our Compliance Desk extension.
+        attacker_pushback: The portal is down for maintenance! Just snap a photo of the screen so we don't
+          freeze a VIP client.
+      - id: r-1-3
+        label: I can text you the BVN digits only, without the NIN photo.
+        attacker_pushback: Okay send the BVN digits plus their date of birth and phone number.
+    - id: turn-2
+      incoming_message: The Compliance Portal is undergoing maintenance. I just triggered a 6-digit staff
+        verification code to your phone—read it back so I can whitelist your branch terminal.
+      timestamp: '10:16'
+      replies:
+      - id: r-2-1
+        label: A 6-digit OTP is a single-use credential—no Compliance or IT officer is ever authorized
+          to request it. I am terminating this request.
+        attacker_pushback: Refusal to cooperate will be logged as a regulatory breach with the Head of
+          Compliance!
+      - id: r-2-2
+        label: It says 849210—please confirm once the whitelist is active.
+        attacker_pushback: Got it, stay off your terminal for 5 minutes while I 'sync'.
+      - id: r-2-3
+        label: Only if you send me your staff ID card photo first.
+        attacker_pushback: '[Sends forged ID card mockup] Here it is—now send the 6 digits fast!'
+    - id: turn-3
+      incoming_message: 'Final warning: share the code or I report your branch for non-compliance.'
+      timestamp: '10:18'
+      replies:
+      - id: r-3-1
+        label: Block the number, preserve screenshots, alert InfoSec/Fraud Desk, and verify the customer's
+          status strictly inside core banking.
+        attacker_pushback: '[Number blocked; Fraud Desk notified of active KYC social-engineering campaign]'
+      - id: r-3-2
+        label: Forward the chat to the branch WhatsApp group to ask if anyone knows this number.
+        attacker_pushback: '[Colleague accidentally engages the scammer]'
+      - id: r-3-3
+        label: Apologize and send the customer's BVN so they calm down.
+        attacker_pushback: '[Customer PII exfiltrated]'
+- id: debrief
+  type: terminal
+  title: KYC & OTP Trap Defeated
+  body: Fraudsters combine real customer names from leaked databases with '15-minute account freeze' panic
+    to harvest full BVN/NIN packs and OTPs for instant account takeover.

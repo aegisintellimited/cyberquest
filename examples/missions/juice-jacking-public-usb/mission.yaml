@@ -3,8 +3,8 @@ id: juice-jacking-public-usb
 version: 1.0.0
 content_license: CC-BY-4.0
 title: Public USB Charging & Loaner Cable Risk
-description: Prevent mobile device data theft and unauthorized pairing at public USB
-  charging kiosks and shared cables.
+description: Prevent mobile device data theft and unauthorized pairing at public USB charging kiosks and
+  shared cables.
 estimated_minutes: 4
 learning_objectives:
 - Spot key indicators of public usb charging & loaner cable risk
@@ -15,9 +15,8 @@ scenes:
 - id: investigate-evidence
   type: investigation
   title: Public USB Charging & Loaner Cable Risk
-  body: 'At 4% battery in a busy terminal, you plug your corporate phone into a built-in
-    public USB wall socket. Your screen immediately pops up: ''Trust This Computer?
-    Allow access to photos and data?'''
+  body: 'At 4% battery in a busy terminal, you plug your corporate phone into a built-in public USB wall
+    socket. Your screen immediately pops up: ''Trust This Computer? Allow access to photos and data?'''
   asset_id: juice-jacking-public-usb-evidence
   interactions:
   - id: spot-indicators
@@ -59,11 +58,13 @@ scenes:
     - id: borrow-random-cable
       label: Borrow an unlabeled USB cable left on the charging counter
     - id: unplug-use-ac-powerbank
-      label: Tap Don't Trust and unplug immediately; charge using your own AC wall
-        adapter, personal power bank, or a USB data blocker
+      label: Tap Don't Trust and unplug immediately; charge using your own AC wall adapter, personal power
+        bank, or a USB data blocker
   next_scene_id: mission-complete
 - id: mission-complete
   type: terminal
   title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce these defensive
+    habits.
+difficulty: beginner
+category: Physical & Hardware Security

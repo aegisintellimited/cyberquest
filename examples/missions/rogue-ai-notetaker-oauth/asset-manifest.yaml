@@ -1,12 +1,1 @@
-assets:
-- id: rogue-ai-notetaker-oauth-evidence
-  path: assets/rogue-ai-notetaker-oauth-evidence.svg
-  media_type: image/svg+xml
-  sha256: ddfa85e4e528fdd4abdfcccf6bd96c051e8828922ce0a00ef6fb9cdd2eb471a1
-  licence: CC-BY-4.0
-  source: Created as original programmatic SVG vector artwork for the CyberQuest 53-Week
-    Pan-African & Global mission library (fictional organisations only)
-  attribution: CyberQuest by BaitCheck Mission Authoring Team (CC-BY-4.0)
-  alt_text: OAuth Permissions — NoteFlow AI Meeting Bot — Stop an illicit OAuth consent
-    prompt disguised as a helpful AI meeting transcript assistant.
-  decorative: false
+assets: []

@@ -1,38 +1,23 @@
 mission_id: sim-swap-telecom-scam
-mission_version: 1.0.0
+mission_version: 2.0.0
 scoring:
   max_raw_score: 100
   normalization: linear_to_100
   unanswered_policy: zero_for_interaction
 interactions:
-  spot-indicators:
-    response_type: hotspot_ids
+  containment-order:
+    response_type: ordered_step_ids
     scoring:
-      mode: hotspot_selection
-      points: 45
-      required_evidence_ids:
-      - unrequested-sim-sms
-      - sudden-no-service
-      - sms-otp-dependency
-      partial_credit:
-        enabled: true
-        points_per_required_item: 15
+      mode: sequence_exact_and_position
+      points_per_step: 20
+      expected_order:
+      - step-1
+      - step-2
+      - step-3
+      - step-4
+      - step-5
     feedback:
-      correct: Well spotted. You identified all three red flags in SIM-Swap & Phone-Porting
-        Warning Signs.
-      partial: Good start — review all three highlighted evidence cards to make sure
-        you didn't miss a subtle warning sign.
-      incorrect: Inspect each of the three highlighted evidence cards closely — attackers
-        combine technical clues with urgency.
-  choose-safe-action:
-    response_type: option_id
-    scoring:
-      mode: single_correct
-      points: 55
-      correct_option_id: call-carrier-freeze
-    feedback:
-      correct: Correct. Minutes matter during a SIM swap. Contact your carrier and
-        IT immediately via another device, and move high-value accounts off SMS OTPs.
-      incorrect: Unsafe choice. Correct. Minutes matter during a SIM swap. Contact
-        your carrier and IT immediately via another device, and move high-value accounts
-        off SMS OTPs.
+      all_correct: Lightning-fast response — you locked out the attacker before SMS OTPs could be abused!
+      partial: Good priorities—review which lockouts must happen before waiting on telco queues.
+      incorrect: Revoke corporate/banking sessions and freeze accounts immediately before spending 30
+        minutes on hold with your mobile carrier.

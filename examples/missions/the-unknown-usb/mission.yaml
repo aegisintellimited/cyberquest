@@ -1,49 +1,54 @@
-content_schema_version: "0.1"
-id: "the-unknown-usb"
-version: "1.0.0"
-content_license: "CC-BY-4.0"
-title: "The Unknown USB"
-description: "Evaluate an unattended USB flash drive found in the workplace and select the safe response."
+content_schema_version: '0.1'
+id: the-unknown-usb
+version: 2.0.0
+content_license: CC-BY-4.0
+title: Rogue USB-C Cable & Hardware Drop Response
+description: Execute the exact physical & endpoint containment sequence when an unmarked USB-C flash drive
+  / charging cable is found plugged into a branch operations PC.
+difficulty: standard
+category: Physical & Hardware Security
 estimated_minutes: 4
+time_limit_seconds: 300
 learning_objectives:
-  - "Recognise social engineering curiosity lures on physical media"
-  - "Identify the risks of connecting untrusted removable storage devices"
-  - "Apply the approved incident reporting process for lost or suspicious media"
-start_scene_id: "inspect-found-drive"
+- Isolate the workstation from the corporate network immediately—do not keep clicking files or move the
+  USB to another PC.
+- Leave volatile forensic clues intact rather than wiping or reformatting the machine.
+- Hand the physical device and host details to SOC/Incident Response for sandbox analysis.
+start_scene_id: breach-response
 scenes:
-  - id: "inspect-found-drive"
-    type: "investigation"
-    title: "Unattended Flash Drive Found"
-    body: "While in the 3rd floor breakroom, you notice an unbranded USB flash drive sitting near the shared printer. A label attached to the drive reads: 'CONFIDENTIAL: Q4 Executive Compensation & 2026 Staff Bonus Allocation Formulas'. Examine the drive and choose your course of action."
-    asset_id: "usb-drive-visual"
-    interactions:
-      - id: "identify-usb-risks"
-        type: "inspect"
-        prompt: "Select both warning signs that indicate this drive presents a serious security risk."
-        asset_id: "usb-drive-visual"
-        response_required: false
-        hotspots:
-          - id: "untrusted-hardware"
-            label: "Unbranded / untrusted hardware origin"
-            region: { x: 21, y: 24, width: 55, height: 21 }
-          - id: "curiosity-lure"
-            label: "Provocative label designed to exploit curiosity"
-            region: { x: 18, y: 46, width: 65, height: 21 }
-      - id: "choose-action"
-        type: "single_choice"
-        prompt: "What is the safest immediate action to take?"
-        response_required: true
-        options:
-          - id: "plug-in-workstation"
-            label: "Plug it into your workstation to open the files and find the owner's contact info"
-          - id: "plug-into-offline-pc"
-            label: "Connect it to an unnetworked spare laptop in the break room to safely view its contents"
-          - id: "report-to-security"
-            label: "Do not insert the drive into any device; surrender it directly to IT Security or report it as lost media"
-          - id: "throw-in-trash"
-            label: "Toss it into the office general waste bin so colleagues do not pick it up"
-    next_scene_id: "mission-complete"
-  - id: "mission-complete"
-    type: "terminal"
-    title: "Incident Handled"
-    body: "Your decisions have been evaluated. Review the technical feedback to reinforce safe removable media protocols."
+- id: breach-response
+  type: challenge
+  title: Contain a Rogue USB / Evil-Cable Incident
+  body: A colleague found an unmarked '2026 Salary Review' USB-C drive near the lobby and plugged it into
+    their branch workstation to see who owns it. A black PowerShell window flashed briefly.
+  next_scene_id: debrief
+  interactions:
+  - id: containment-order
+    type: sequence_order
+    prompt: Sequence the 5 response steps in the exact order to prevent lateral ransomware spread.
+    incident_badge: HARDWARE IMPLANT ALERT · BRANCH ENDPOINT
+    response_required: true
+    steps:
+    - id: step-3
+      label: Escalate P1 incident to SOC & Physical Security
+      detail: Report workstation hostname, logged-in user, exact time of insertion, and lobby CCTV window.
+    - id: step-1
+      label: Isolate the workstation from network immediately
+      detail: Unplug the Ethernet cable and disable Wi-Fi so any payload cannot beacon out or spread laterally.
+    - id: step-5
+      label: Rotate credentials & re-image endpoint after SOC sign-off
+      detail: Reset the user's AD/SSO passwords and MFA sessions from a clean device once SOC confirms
+        containment.
+    - id: step-2
+      label: Do not plug the USB into any other device or wipe the PC
+      detail: Keep the machine powered on (locked/isolated) so SOC can capture volatile memory and PowerShell
+        logs.
+    - id: step-4
+      label: Bag and hand over the USB device for SOC sandbox forensics
+      detail: Label the physical drive cleanly without re-inserting it into any corporate machine.
+- id: debrief
+  type: terminal
+  title: Hardware Intrusion Contained
+  body: Modern USB drops and malicious USB-C cables (like O.MG cables) act as rogue keyboards injecting
+    PowerShell commands in milliseconds. Immediate network isolation + SOC escalation stops a single branch
+    PC from infecting the entire bank.

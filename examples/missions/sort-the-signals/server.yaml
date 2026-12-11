@@ -1,19 +1,23 @@
-mission_id: "sort-the-signals"
-mission_version: "1.0.0"
+mission_id: sort-the-signals
+mission_version: 2.0.0
 scoring:
   max_raw_score: 100
-  normalization: "linear_to_100"
-  unanswered_policy: "zero_for_interaction"
+  normalization: linear_to_100
+  unanswered_policy: zero_for_interaction
 interactions:
-  classify-message-cards:
-    response_type: "item_zone_map"
+  inbox-blitz:
+    response_type: card_verdicts
     scoring:
-      mode: "per_item_correct_placement"
-      points_per_item: 50
-      expected_placements:
-        message-a: "suspicious"
-        message-b: "routine"
+      mode: per_card_verdict
+      points_per_card: 20
+      expected_verdicts:
+        card-1: quarantine
+        card-2: quarantine
+        card-3: verify
+        card-4: safe
+        card-5: quarantine
     feedback:
-      all_correct: "Correct. Urgent pressure and a link-driven request are warning signs; a routine statement notice should be checked in the official app."
-      partial: "One placement needs another look. Focus on urgency, pressure and whether the message pushes you to use its own link."
-      incorrect: "Review both messages. Do not trust a message simply because it mentions your account."
+      all_correct: 5/5 — you read every channel signal like a seasoned SOC analyst.
+      partial: Good triage speed—check the nuances on the cards you missed.
+      incorrect: Review how QR login links, unsolicited MFA prompts, and bank-detail changes should be
+        handled.

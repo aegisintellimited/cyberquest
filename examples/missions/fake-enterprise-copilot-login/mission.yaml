@@ -3,8 +3,8 @@ id: fake-enterprise-copilot-login
 version: 1.0.0
 content_license: CC-BY-4.0
 title: Fake 'Free AI Copilot Upgrade' Email
-description: Spot a credential harvester posing as an internal IT rollout of an enterprise
-  AI productivity license.
+description: Spot a credential harvester posing as an internal IT rollout of an enterprise AI productivity
+  license.
 estimated_minutes: 4
 learning_objectives:
 - Spot key indicators of fake 'free ai copilot upgrade' email
@@ -15,8 +15,8 @@ scenes:
 - id: investigate-evidence
   type: investigation
   title: Fake 'Free AI Copilot Upgrade' Email
-  body: An email promises an exclusive Enterprise AI Copilot seat for the first 50
-    staff who sign in via the attached activation link before noon.
+  body: An email promises an exclusive Enterprise AI Copilot seat for the first 50 staff who sign in via
+    the attached activation link before noon.
   asset_id: fake-enterprise-copilot-login-evidence
   interactions:
   - id: spot-indicators
@@ -56,13 +56,15 @@ scenes:
     - id: forward-teammates
       label: Forward the email to your team so they can grab licenses too
     - id: verify-intranet
-      label: Do not click the link; check official IT announcements on your intranet
-        and report the email as phishing
+      label: Do not click the link; check official IT announcements on your intranet and report the email
+        as phishing
     - id: reply-requesting-seat
       label: Reply to the email with your staff ID and username
   next_scene_id: mission-complete
 - id: mission-complete
   type: terminal
   title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce these defensive
+    habits.
+difficulty: standard
+category: AI & Deepfake Fraud

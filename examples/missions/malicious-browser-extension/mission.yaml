@@ -1,69 +1,54 @@
 content_schema_version: '0.1'
 id: malicious-browser-extension
-version: 1.0.0
+version: 2.0.0
 content_license: CC-BY-4.0
-title: The Rogue Browser Extension Update
-description: Recognize over-privileged or hijacked Chrome/Edge extensions that silently
-  read banking and corporate web sessions.
+title: Browser Extensions & AI Plugin Triage
+description: Sort 4 browser extensions requested by staff into Approved Enterprise Add-On vs. High-Risk
+  Session Stealer / Block.
+difficulty: standard
+category: Endpoint & Browser Security
 estimated_minutes: 4
+time_limit_seconds: 300
 learning_objectives:
-- Spot key indicators of the rogue browser extension update
-- Recognize psychological urgency, authority, or trust manipulation
-- Take the verified out-of-band protective and reporting action
-start_scene_id: investigate-evidence
+- Audit extension permissions—especially 'Read and change all your data on all websites'.
+- Beware newly sold or unverified free PDF/VPN/AI sidebar extensions.
+- Use only IT-allowlisted extensions on corporate browsers.
+start_scene_id: classify-channels
 scenes:
-- id: investigate-evidence
-  type: investigation
-  title: The Rogue Browser Extension Update
-  body: A free 'PDF Merger' browser extension you installed months ago was quietly
-    sold to a new owner and now pops up asking permission to 'Read and change all
-    your data on all websites'.
-  asset_id: malicious-browser-extension-evidence
+- id: classify-channels
+  type: challenge
+  title: Browser Extension Permission Triage
+  body: Malicious browser extensions can read every tab, hijack authenticated banking/M365 cookies, and
+    siphon credentials silently. Sort these 4 extensions.
+  next_scene_id: debrief
   interactions:
-  - id: spot-indicators
-    type: hotspot
-    prompt: Select all three warning signs in the evidence below.
-    asset_id: malicious-browser-extension-evidence
+  - id: channel-sort
+    type: drag_and_drop
+    prompt: Classify each browser extension into Safe / Approved vs. High-Risk — Block.
     response_required: true
-    hotspots:
-    - id: all-websites-scope
-      label: Requests 'Read and change all data on all websites you visit'
-      region:
-        x: 5
-        y: 21
-        width: 90
-        height: 19
-    - id: new-unknown-owner
-      label: Extension publisher changed to an unknown entity overnight
-      region:
-        x: 5
-        y: 43
-        width: 90
-        height: 20
-    - id: active-banking-tabs
-      label: Browser holds active corporate ERP, HR, and treasury sessions
-      region:
-        x: 5
-        y: 66
-        width: 90
-        height: 20
-  - id: choose-safe-action
-    type: single_choice
-    prompt: What is the safest next step?
-    response_required: true
-    options:
-    - id: re-enable-fast
-      label: Click Re-enable so you can merge your PDF right now
-    - id: remove-extension
-      label: Click Remove Extension immediately, do not re-enable it, and use only
-        IT-approved browser extensions
-    - id: ignore-keep-installed
-      label: Click Accept and plan to disable it when using banking tabs
-    - id: install-another-free
-      label: Search for another random free PDF extension instead
-  next_scene_id: mission-complete
-- id: mission-complete
+    items:
+    - id: item-1
+      label: IT-managed Enterprise Password Manager deployed via company browser policy
+    - id: item-2
+      label: '''Free Unlimited Proxy VPN'' requesting ''Read and change all data on all websites'' from
+        an unknown developer'
+    - id: item-3
+      label: '''AI Email Auto-Writer Free'' asking to read all webmail tabs and sync drafts to an external
+        server'
+    - id: item-4
+      label: Official bank-deployed Phish-Report add-in published in the internal extension catalog
+    zones:
+    - id: allowlisted
+      label: Safe / IT-Allowlisted
+      accepts_multiple: true
+    - id: block-risky
+      label: High-Risk — Do Not Install
+      accepts_multiple: true
+    submission:
+      allow_unplaced_items: false
+      allow_multiple_items_per_zone: true
+- id: debrief
   type: terminal
-  title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  title: Browser Extension Triage Complete
+  body: Over-privileged browser extensions bypass TLS and MFA because they sit directly inside your authenticated
+    browser session. Stick strictly to IT-vetted extensions.

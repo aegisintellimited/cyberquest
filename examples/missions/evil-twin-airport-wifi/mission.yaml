@@ -3,8 +3,8 @@ id: evil-twin-airport-wifi
 version: 1.0.0
 content_license: CC-BY-4.0
 title: Evil-Twin Airport & Hotel Wi-Fi Trap
-description: Protect corporate credentials and sessions when traveling through airports,
-  lounges, and hotels.
+description: Protect corporate credentials and sessions when traveling through airports, lounges, and
+  hotels.
 estimated_minutes: 4
 learning_objectives:
 - Spot key indicators of evil-twin airport & hotel wi-fi trap
@@ -15,9 +15,8 @@ scenes:
 - id: investigate-evidence
   type: investigation
   title: Evil-Twin Airport & Hotel Wi-Fi Trap
-  body: At the airport lounge, you connect to an open network named `Airport_VIP_Free_5G`.
-    A captive portal pops up asking you to sign in with your Microsoft 365 work email
-    or install a 'Wi-Fi Root Certificate'.
+  body: At the airport lounge, you connect to an open network named `Airport_VIP_Free_5G`. A captive portal
+    pops up asking you to sign in with your Microsoft 365 work email or install a 'Wi-Fi Root Certificate'.
   asset_id: evil-twin-airport-wifi-evidence
   interactions:
   - id: spot-indicators
@@ -55,8 +54,8 @@ scenes:
     - id: install-profile-fast
       label: Install the Wi-Fi certificate so you can check email before boarding
     - id: use-hotspot-vpn
-      label: Disconnect immediately, forget the network, and use your phone's cellular
-        hotspot plus corporate VPN
+      label: Disconnect immediately, forget the network, and use your phone's cellular hotspot plus corporate
+        VPN
     - id: sign-in-m365-wifi
       label: Sign into the captive portal with your work email to unlock 5G
     - id: use-without-vpn
@@ -65,5 +64,7 @@ scenes:
 - id: mission-complete
   type: terminal
   title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce these defensive
+    habits.
+difficulty: standard
+category: Mobile & Travel Security

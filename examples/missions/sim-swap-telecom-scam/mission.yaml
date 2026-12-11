@@ -1,69 +1,54 @@
 content_schema_version: '0.1'
 id: sim-swap-telecom-scam
-version: 1.0.0
+version: 2.0.0
 content_license: CC-BY-4.0
-title: SIM-Swap & Phone-Porting Warning Signs
-description: Recognize early warning signs of a SIM-swap attack targeting SMS OTPs
-  for banking and executive accounts.
+title: Active SIM-Swap & Session Hijack Containment
+description: Your corporate phone suddenly drops to 'No Service' right as password-reset emails start
+  landing. Sequence the exact containment steps before banking & SSO apps are drained.
+difficulty: advanced
+category: Telecom & SIM-Swap
 estimated_minutes: 4
+time_limit_seconds: 300
 learning_objectives:
-- Spot key indicators of sim-swap & phone-porting warning signs
-- Recognize psychological urgency, authority, or trust manipulation
-- Take the verified out-of-band protective and reporting action
-start_scene_id: investigate-evidence
+- Recognize sudden unexplained 'No Service' + reset alerts as an active SIM-swap attack.
+- Revoke active SSO/banking sessions and disable SMS-based recovery immediately before calling the telco.
+- Migrate to phishing-resistant app/FIDO2 MFA so future SIM swaps cannot hijack accounts.
+start_scene_id: breach-response
 scenes:
-- id: investigate-evidence
-  type: investigation
-  title: SIM-Swap & Phone-Porting Warning Signs
-  body: You receive a telecom SMS saying 'Your SIM replacement request is being processed'
-    even though you never requested one — and minutes later your phone drops to 'No
-    Service' while colleagues have full bars.
-  asset_id: sim-swap-telecom-scam-evidence
+- id: breach-response
+  type: challenge
+  title: Contain an Active SIM-Swap Attack
+  body: Your mobile signal suddenly shows 'Emergency Calls Only' in the middle of Victoria Island, while
+    colleagues nearby have full 5G bars—and your laptop shows two Microsoft/banking password-reset alerts.
+  next_scene_id: debrief
   interactions:
-  - id: spot-indicators
-    type: hotspot
-    prompt: Select all three warning signs in the evidence below.
-    asset_id: sim-swap-telecom-scam-evidence
+  - id: containment-order
+    type: sequence_order
+    prompt: Order the 5 containment steps from FIRST (1) to LAST (5).
+    incident_badge: P1 ACCOUNT TAKEOVER · ACTIVE SIM-SWAP
     response_required: true
-    hotspots:
-    - id: unrequested-sim-sms
-      label: Telecom alert for a SIM replacement you did not initiate
-      region:
-        x: 5
-        y: 21
-        width: 90
-        height: 19
-    - id: sudden-no-service
-      label: Phone suddenly drops to SOS / No Service in a strong-signal office
-      region:
-        x: 5
-        y: 43
-        width: 90
-        height: 20
-    - id: sms-otp-dependency
-      label: Critical accounts still rely on SMS OTP instead of Authenticator/Passkey
-      region:
-        x: 5
-        y: 66
-        width: 90
-        height: 20
-  - id: choose-safe-action
-    type: single_choice
-    prompt: What is the safest next step?
-    response_required: true
-    options:
-    - id: call-carrier-freeze
-      label: Immediately use another phone/Wi-Fi to alert your telecom carrier and
-        IT Security, lock financial accounts, and migrate MFA from SMS to Authenticator/Passkeys
-    - id: restart-wait-tomorrow
-      label: Restart your phone and wait until tomorrow to see if signal returns
-    - id: ignore-sms-spam
-      label: Ignore the telecom SMS assuming it was sent in error
-    - id: keep-sms-mfa
-      label: Keep using SMS OTPs once the SIM is restored
-  next_scene_id: mission-complete
-- id: mission-complete
+    steps:
+    - id: step-3
+      label: Contact mobile network carrier fraud desk to lock & reclaim SIM
+      detail: Report unauthorized SIM swap, lock the line, and request an incident reference number.
+    - id: step-1
+      label: Alert SOC / IT Security immediately to revoke all active SSO sessions
+      detail: Use a colleague's phone or Teams on Wi-Fi to force-sign-out all sessions and suspend SMS
+        MFA on your account.
+    - id: step-5
+      label: Rotate passwords & switch all accounts to app/FIDO2 MFA
+      detail: Eliminate SMS OTP wherever possible and enable carrier SIM-lock / port-out PIN.
+    - id: step-2
+      label: Freeze linked bank accounts & mobile wallets
+      detail: Call bank fraud hotlines or use official web freeze controls so intercepted SMS OTPs cannot
+        authorize transfers.
+    - id: step-4
+      label: Audit inbox rules, OAuth apps, and recent sign-in logs with SOC
+      detail: Check whether the attacker added forwarding rules or registered a secondary MFA device during
+        the window.
+- id: debrief
   type: terminal
-  title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  title: SIM-Swap Contained
+  body: 'Minutes matter during a SIM swap: once your number transfers to an attacker''s SIM, they immediately
+    trigger SMS OTP resets. Killing active sessions & alerting SOC/banking fraud desks first stops the
+    bleed.'

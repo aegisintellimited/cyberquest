@@ -1,38 +1,23 @@
 mission_id: crypto-investment-group-lure
-mission_version: 1.0.0
+mission_version: 2.0.0
 scoring:
   max_raw_score: 100
   normalization: linear_to_100
   unanswered_policy: zero_for_interaction
 interactions:
-  spot-indicators:
-    response_type: hotspot_ids
+  inbox-blitz:
+    response_type: card_verdicts
     scoring:
-      mode: hotspot_selection
-      points: 45
-      required_evidence_ids:
-      - guaranteed-returns
-      - sideloaded-app
-      - bot-testimonials
-      partial_credit:
-        enabled: true
-        points_per_required_item: 15
+      mode: per_card_verdict
+      points_per_card: 20
+      expected_verdicts:
+        card-1: quarantine
+        card-2: safe
+        card-3: quarantine
+        card-4: verify
+        card-5: quarantine
     feedback:
-      correct: Well spotted. You identified all three red flags in VIP FX & Crypto
-        Signal Group Scam.
-      partial: Good start — review all three highlighted evidence cards to make sure
-        you didn't miss a subtle warning sign.
-      incorrect: Inspect each of the three highlighted evidence cards closely — attackers
-        combine technical clues with urgency.
-  choose-safe-action:
-    response_type: option_id
-    scoring:
-      mode: single_correct
-      points: 55
-      correct_option_id: exit-and-block
-    feedback:
-      correct: Correct. Pig-butchering and fake trading apps use initial small 'wins'
-        and sideloaded malware to drain accounts and steal device credentials.
-      incorrect: Unsafe choice. Correct. Pig-butchering and fake trading apps use
-        initial small 'wins' and sideloaded malware to drain accounts and steal device
-        credentials.
+      all_correct: 5/5 — you spotted every investment scam and spyware APK lure!
+      partial: Good scepticism—review the brand-impersonation reporting cue.
+      incorrect: Guaranteed returns and sideloaded trading apps are classic traps that compromise both
+        personal funds and corporate devices.

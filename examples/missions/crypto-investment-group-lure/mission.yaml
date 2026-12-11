@@ -1,69 +1,76 @@
 content_schema_version: '0.1'
 id: crypto-investment-group-lure
-version: 1.0.0
+version: 2.0.0
 content_license: CC-BY-4.0
-title: VIP FX & Crypto Signal Group Scam
-description: Identify impersonated financial influencers and fake high-yield FX/crypto
-  platforms targeting salaried professionals.
-estimated_minutes: 4
+title: Social Media & WhatsApp Investment Trap Blitz
+description: Triage 5 investment, 'AI trading bot', and VIP WhatsApp group lures that target corporate
+  staff with pig-butchering and wallet-drainer scams.
+difficulty: beginner
+category: Financial Scams
+estimated_minutes: 3
+time_limit_seconds: 240
 learning_objectives:
-- Spot key indicators of vip fx & crypto signal group scam
-- Recognize psychological urgency, authority, or trust manipulation
-- Take the verified out-of-band protective and reporting action
-start_scene_id: investigate-evidence
+- Spot 'guaranteed high-return AI trading' and fake celebrity/executive investment endorsements.
+- Never sideload APK/TestFlight trading apps onto a phone that holds corporate email or MFA.
+- Report impersonation of your bank's brand or executives in investment groups to Brand/Fraud Ops.
+start_scene_id: triage-queue
 scenes:
-- id: investigate-evidence
-  type: investigation
-  title: VIP FX & Crypto Signal Group Scam
-  body: You are added to a polished investment group full of glowing testimonials
-    promising 35% monthly FX arbitrage returns, with a link to install a custom trading
-    APK/app.
-  asset_id: crypto-investment-group-lure-evidence
+- id: triage-queue
+  type: challenge
+  title: VIP Investment & Wallet-Drainer Blitz
+  body: Fraudsters add staff to VIP WhatsApp/Telegram investment groups featuring fake 'bank economist'
+    endorsements and malicious trading apps. Triage 5 messages.
+  next_scene_id: debrief
   interactions:
-  - id: spot-indicators
-    type: hotspot
-    prompt: Select all three warning signs in the evidence below.
-    asset_id: crypto-investment-group-lure-evidence
+  - id: inbox-blitz
+    type: triage_blitz
+    prompt: Classify all 5 investment and financial community prompts.
     response_required: true
-    hotspots:
-    - id: guaranteed-returns
-      label: Unrealistic 'guaranteed 35% monthly zero-risk' promise
-      region:
-        x: 5
-        y: 21
-        width: 90
-        height: 19
-    - id: sideloaded-app
-      label: Link asks you to sideload an unverified APK outside official app stores
-      region:
-        x: 5
-        y: 43
-        width: 90
-        height: 20
-    - id: bot-testimonials
-      label: Flood of scripted identical screenshots pressuring immediate deposit
-      region:
-        x: 5
-        y: 66
-        width: 90
-        height: 20
-  - id: choose-safe-action
-    type: single_choice
-    prompt: What is the safest next step?
-    response_required: true
-    options:
-    - id: test-small-deposit
-      label: Invest a small amount first to test if withdrawals work
-    - id: install-on-work-phone
-      label: Install the APK on your work phone to watch live signals
-    - id: exit-and-block
-      label: Leave and report the group immediately; never install sideloaded finance
-        apps or reuse work passwords on external investment sites
-    - id: use-work-email
-      label: Register using your corporate email and password
-  next_scene_id: mission-complete
-- id: mission-complete
+    verdicts:
+    - id: safe
+      label: Approve / Safe
+      tone: safe
+    - id: verify
+      label: Verify Out-of-Band
+      tone: warn
+    - id: quarantine
+      label: Block & Report
+      tone: danger
+    cards:
+    - id: card-1
+      channel: WhatsApp
+      sender: VIP FX & AI Arbitrage Signals (Added)
+      subject: Guaranteed 35% Weekly Return — Install TradePro.apk
+      snippet: Admin claims your bank's Chief Economist leads the group and shares an Android APK outside
+        Google Play.
+      timestamp: '18:02'
+    - id: card-2
+      channel: Email
+      sender: research@yourbank.com (Verified Internal)
+      subject: Weekly Macroeconomic & FX Market Outlook PDF
+      snippet: Regular Monday morning research bulletin published on the intranet; no login or external
+        app requested.
+      timestamp: '18:05'
+    - id: card-3
+      channel: LinkedIn
+      sender: Unfamiliar Investor Profile
+      subject: Private Pre-IPO Allocation — Connect Wallet
+      snippet: Sends a link asking to connect a crypto wallet and sign a blind 'approval' transaction.
+      timestamp: '18:08'
+    - id: card-4
+      channel: WhatsApp
+      sender: Colleague's Personal Line
+      subject: Check out this crazy AI dollar-doubler app!
+      snippet: Colleague forwards a viral investment referral link—could be hacked or forwarding a scam.
+      timestamp: '18:11'
+    - id: card-5
+      channel: SMS
+      sender: CBN-GRANT-2026
+      subject: Approved ₦500,000 Staff Empowerment Grant
+      snippet: Pay ₦5,000 activation fee and link your BVN at https://cbn-grant-portal.xyz.
+      timestamp: '18:14'
+- id: debrief
   type: terminal
-  title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  title: Investment Scam Wave Cleared
+  body: Sideloading fake trading APKs onto a work-linked phone installs spyware that reads corporate SMS
+    OTPs, emails, and Authenticator codes.

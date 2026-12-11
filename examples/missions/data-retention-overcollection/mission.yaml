@@ -1,70 +1,53 @@
 content_schema_version: '0.1'
 id: data-retention-overcollection
-version: 1.0.0
+version: 2.0.0
 content_license: CC-BY-4.0
-title: Consent & Data Minimization Check
-description: Apply NDPA, Kenya DPA, POPIA, and GDPR privacy-by-design rules when collecting
-  or storing customer personal data.
+title: NDPA Data Minimization & Retention Triage
+description: Classify 4 data-collection and retention practices under NDPA/GDPR data-minimization principles.
+difficulty: beginner
+category: Data Privacy & NDPA
 estimated_minutes: 4
+time_limit_seconds: 300
 learning_objectives:
-- Spot key indicators of consent & data minimization check
-- Recognize psychological urgency, authority, or trust manipulation
-- Take the verified out-of-band protective and reporting action
-start_scene_id: investigate-evidence
+- Apply NDPA/GDPR purpose limitation and data minimization to everyday forms and exports.
+- Eliminate stale customer spreadsheets sitting in local Downloads folders.
+- Use role-based access and automated retention schedules.
+start_scene_id: classify-channels
 scenes:
-- id: investigate-evidence
-  type: investigation
-  title: Consent & Data Minimization Check
-  body: Before launching a customer webinar registration form, you notice it asks
-    for Full National ID, Date of Birth, and Home Address, stores exports indefinitely
-    in a shared folder, and has a pre-ticked third-party sharing box.
-  asset_id: data-retention-overcollection-evidence
+- id: classify-channels
+  type: challenge
+  title: Data Minimization & Retention Sort
+  body: Collecting more customer PII than necessary—or keeping old exports forever on laptops—multiplies
+    breach impact. Sort these 4 practices.
+  next_scene_id: debrief
   interactions:
-  - id: spot-indicators
-    type: hotspot
-    prompt: Select all three warning signs in the evidence below.
-    asset_id: data-retention-overcollection-evidence
+  - id: channel-sort
+    type: drag_and_drop
+    prompt: Place all 4 data practices into Compliant vs. Non-Compliant / Remediation Required.
     response_required: true
-    hotspots:
-    - id: excessive-fields
-      label: Collecting National ID & Home Address for a free webinar
-      region:
-        x: 5
-        y: 21
-        width: 90
-        height: 19
-    - id: pre-ticked-consent
-      label: Consent checkbox for third-party marketing is pre-ticked
-      region:
-        x: 5
-        y: 43
-        width: 90
-        height: 20
-    - id: no-retention-limit
-      label: No deletion schedule; CSV stored indefinitely in open shared drive
-      region:
-        x: 5
-        y: 66
-        width: 90
-        height: 20
-  - id: choose-safe-action
-    type: single_choice
-    prompt: What is the safest next step?
-    response_required: true
-    options:
-    - id: minimize-consent-retention
-      label: Strip unnecessary fields down to Name & Email, remove pre-ticked consent
-        boxes, and set an automatic retention/deletion schedule with DPO sign-off
-    - id: collect-just-in-case
-      label: Collect National IDs anyway because Sales might find them useful next
-        year
-    - id: keep-preticked
-      label: Leave third-party marketing pre-ticked to boost conversion rates
-    - id: store-public-drive
-      label: Save the raw attendee CSV in an all-staff shared folder permanently
-  next_scene_id: mission-complete
-- id: mission-complete
+    items:
+    - id: item-1
+      label: Event RSVP form asking attendees for only Name, Work Email, and Dietary Preference
+    - id: item-2
+      label: Keeping 3 years of old customer KYC CSV exports saved permanently in your laptop Downloads
+        folder
+    - id: item-3
+      label: Webinar signup form requiring BVN, home address, and passport number 'just in case'
+    - id: item-4
+      label: Storing KYC files solely in the encrypted DMS with automated 5-year regulatory retention
+        tagging
+    zones:
+    - id: compliant
+      label: Compliant Practice
+      accepts_multiple: true
+    - id: non-compliant
+      label: Non-Compliant — Remediate
+      accepts_multiple: true
+    submission:
+      allow_unplaced_items: false
+      allow_multiple_items_per_zone: true
+- id: debrief
   type: terminal
-  title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  title: Data Minimization Cleared
+  body: You cannot leak data you never needlessly stored. Minimizing PII fields and purging local exports
+    keeps both customers and your bank safe.

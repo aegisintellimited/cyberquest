@@ -1,70 +1,83 @@
 content_schema_version: '0.1'
 id: whatsapp-group-admin-scam
-version: 1.0.0
+version: 2.0.0
 content_license: CC-BY-4.0
-title: Fake WhatsApp Group Admin Verification
-description: Spot a bogus 'group compliance verification' link targeting staff and
-  alumni WhatsApp communities.
+title: WhatsApp Group Admin Impersonation
+description: Expose a fake 'Branch Managers Group Admin' trying to move staff to a rogue WhatsApp group
+  and harvest corporate SSO credentials.
+difficulty: standard
+category: WhatsApp & Messaging
 estimated_minutes: 4
+time_limit_seconds: 300
 learning_objectives:
-- Spot key indicators of fake whatsapp group admin verification
-- Recognize psychological urgency, authority, or trust manipulation
-- Take the verified out-of-band protective and reporting action
-start_scene_id: investigate-evidence
+- Verify group admins by checking their actual phone number, not display name or profile photo.
+- Never enter corporate Microsoft 365/SSO passwords into links sent via WhatsApp.
+- Report impersonation inside the official internal comms channel so colleagues don't fall for it.
+start_scene_id: live-confrontation
 scenes:
-- id: investigate-evidence
-  type: investigation
-  title: Fake WhatsApp Group Admin Verification
-  body: An unfamiliar number claiming to be the Staff WhatsApp Group Administrator
-    sends a link saying all members must verify their phone number and work email
-    within 1 hour or be removed.
-  asset_id: whatsapp-group-admin-scam-evidence
+- id: live-confrontation
+  type: challenge
+  title: Rogue WhatsApp Group DM
+  body: An unfamiliar number using your HR Director's name messages you directly from a staff WhatsApp
+    group, claiming everyone must verify their Microsoft 365 login via a shortlink to stay on the roster.
+  next_scene_id: debrief
   interactions:
-  - id: spot-indicators
-    type: hotspot
-    prompt: Select all three warning signs in the evidence below.
-    asset_id: whatsapp-group-admin-scam-evidence
+  - id: chat-defence
+    type: chat_confrontation
+    prompt: Defend yourself and your colleagues across all 3 turns.
+    channel: whatsapp
+    sender_name: HR & Group Admin Notice
+    sender_handle: +234 915 ••• 6204 · Added to Group
+    avatar_initials: GA
     response_required: true
-    hotspots:
-    - id: fake-admin-number
-      label: Unsaved foreign/unknown number posing as Group Admin
-      region:
-        x: 5
-        y: 21
-        width: 90
-        height: 19
-    - id: removal-deadline
-      label: 1-hour removal threat designed to rush clicks
-      region:
-        x: 5
-        y: 43
-        width: 90
-        height: 20
-    - id: lookalike-verify-link
-      label: External phishing URL requesting phone + OTP
-      region:
-        x: 5
-        y: 66
-        width: 90
-        height: 20
-  - id: choose-safe-action
-    type: single_choice
-    prompt: What is the safest next step?
-    response_required: true
-    options:
-    - id: enter-email-only
-      label: Open the link and enter only your work email to stay in the group
-    - id: check-group-info
-      label: Do not click the link; verify official admins inside the group info panel
-        and report the scammer to IT Security
-    - id: share-link-group
-      label: Forward the verification link into the group so colleagues don't get
-        removed
-    - id: reply-otp
-      label: Reply directly with your staff ID and phone number
-  next_scene_id: mission-complete
-- id: mission-complete
+    turns:
+    - id: turn-1
+      incoming_message: Hi team member, we are migrating the Operations WhatsApp group to our new HR compliance
+        portal. Tap bit.ly/hr-staff-sync-26 and sign in with your work email to confirm your seat.
+      timestamp: 08:30
+      replies:
+      - id: r-1-1
+        label: Check the sender's real phone number against HR's verified contact—it doesn't match. Never
+          sign in to corporate SSO via a WhatsApp shortlink.
+        attacker_pushback: This is HR's new official admin line! Everyone else has already verified—only
+          5 minutes left.
+      - id: r-1-2
+        label: Open the link on my personal phone first to see if it looks legit.
+        attacker_pushback: '[Fake Microsoft 365 login page loads and prompts for password + MFA]'
+      - id: r-1-3
+        label: Forward the link to my work email so I can open it on my laptop.
+        attacker_pushback: '[Phishing link now sits on corporate workstation]'
+    - id: turn-2
+      incoming_message: If you don't want to click the link, just reply with your work email and employee
+        ID plus a screenshot of your Microsoft Authenticator home screen.
+      timestamp: 08:32
+      replies:
+      - id: r-2-1
+        label: Send just my work email and employee ID—no Authenticator screenshot.
+        attacker_pushback: '[Attacker now has targeted spear-phishing recon]'
+      - id: r-2-2
+        label: Refuse to send any corporate details or Authenticator screenshots; official HR updates
+          only happen on our intranet and verified email.
+        attacker_pushback: You will be removed from the staff broadcast list immediately!
+      - id: r-2-3
+        label: Blur out the codes and send the Authenticator screenshot.
+        attacker_pushback: '[Leaks tenant accounts and app configuration]'
+    - id: turn-3
+      incoming_message: Last notice before removal from the staff roster!
+      timestamp: 08:34
+      replies:
+      - id: r-3-1
+        label: Report & block the number on WhatsApp, warn the real HR admin via corporate email/Teams,
+          and submit the bit.ly URL to SOC.
+        attacker_pushback: '[SOC blocks phishing URL across corporate DNS and alerts all staff]'
+      - id: r-3-2
+        label: Leave the group silently without warning anyone.
+        attacker_pushback: '[Other staff click the link and get phished]'
+      - id: r-3-3
+        label: Click the link once just to see the HR logo.
+        attacker_pushback: '[Session fingerprinting & lure exposure]'
+- id: debrief
   type: terminal
-  title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  title: Group Admin Phish Neutralized
+  body: Attackers join semi-open workplace or alumni WhatsApp groups, clone the admin's photo and name,
+    and DM every member with credential-harvesting links.

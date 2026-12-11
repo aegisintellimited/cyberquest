@@ -1,70 +1,75 @@
 content_schema_version: '0.1'
 id: quishing-hr-pdf-scan
-version: 1.0.0
+version: 2.0.0
 content_license: CC-BY-4.0
-title: 'Scan Trap: Malicious QR in HR PDF'
-description: Catch QR-code phishing ('quishing') hidden inside an attached HR or payroll
-  PDF designed to bypass desktop URL filters.
-estimated_minutes: 4
+title: 'Quishing: Malicious QR Codes Blitz'
+description: Triage 5 QR-code emails, posters, and PDFs—spotting how attackers use QR images to bypass
+  email security gateways and move victims onto unmanaged mobile browsers.
+difficulty: standard
+category: Quishing & Mobile
+estimated_minutes: 3
+time_limit_seconds: 240
 learning_objectives:
-- 'Spot key indicators of scan trap: malicious qr in hr pdf'
-- Recognize psychological urgency, authority, or trust manipulation
-- Take the verified out-of-band protective and reporting action
-start_scene_id: investigate-evidence
+- Recognize why attackers put QR codes inside HR/MFA/parking PDFs to evade URL scanners.
+- Inspect the decoded URL domain before entering any credentials on mobile.
+- Always navigate to HR, pension, and Microsoft 365 portals directly via bookmarked links.
+start_scene_id: triage-queue
 scenes:
-- id: investigate-evidence
-  type: investigation
-  title: 'Scan Trap: Malicious QR in HR PDF'
-  body: An email labeled '2026 Staff Medical Cover Renewal' attaches a clean PDF containing
-    a big QR code instructing you to scan with your personal smartphone to keep your
-    family enrolled.
-  asset_id: quishing-hr-pdf-scan-evidence
+- id: triage-queue
+  type: challenge
+  title: QR Code Threat Blitz
+  body: QR codes hide destination URLs from traditional email filters and shift users onto personal smartphones
+    without corporate EDR. Triage 5 QR requests.
+  next_scene_id: debrief
   interactions:
-  - id: spot-indicators
-    type: hotspot
-    prompt: Select all three warning signs in the evidence below.
-    asset_id: quishing-hr-pdf-scan-evidence
+  - id: inbox-blitz
+    type: triage_blitz
+    prompt: Decide which QR prompts are Safe, Need Verification, or Quishing / Block & Report.
     response_required: true
-    hotspots:
-    - id: email-qr-bypass
-      label: QR image evades corporate email URL scanners
-      region:
-        x: 5
-        y: 21
-        width: 90
-        height: 19
-    - id: camera-url-mismatch
-      label: Decoded camera preview reveals an unfamiliar domain
-      region:
-        x: 5
-        y: 43
-        width: 90
-        height: 20
-    - id: family-loss-fear
-      label: Emotional fear of losing family medical cover by 5 PM
-      region:
-        x: 5
-        y: 66
-        width: 90
-        height: 20
-  - id: choose-safe-action
-    type: single_choice
-    prompt: What is the safest next step?
-    response_required: true
-    options:
-    - id: open-hr-intranet
-      label: Do not scan or enter credentials; open your official HR intranet bookmark
-        on your computer and report the email
-    - id: scan-personal-phone
-      label: Scan the QR code on your personal phone and sign in so your family stays
-        covered
-    - id: scan-just-to-look
-      label: Scan and log in because the PDF has your company's real logo
-    - id: print-and-scan
-      label: Print the PDF first so it is safer to scan
-  next_scene_id: mission-complete
-- id: mission-complete
+    verdicts:
+    - id: safe
+      label: Approve / Safe
+      tone: safe
+    - id: verify
+      label: Verify Out-of-Band
+      tone: warn
+    - id: quarantine
+      label: Block & Report
+      tone: danger
+    cards:
+    - id: card-1
+      channel: QR PDF
+      sender: mfa-admin@office365-renew-ng.com
+      subject: 'Action Required: Scan QR to Re-Sync MFA Today'
+      snippet: PDF instructs you to scan a QR code with your phone because 'your 2FA expires at midnight'.
+      timestamp: '10:05'
+    - id: card-2
+      channel: Physical QR
+      sender: Lobby Visitor Wi-Fi Standee
+      subject: Sticker placed crookedly over the original QR code
+      snippet: Someone pasted a glossy QR sticker over the printed guest Wi-Fi sign; preview shows wifi-corp-login.ru.
+      timestamp: '10:08'
+    - id: card-3
+      channel: Email
+      sender: events@afri-fintech-summit.org
+      subject: Your Conference Event Badge QR
+      snippet: Standard event check-in barcode for a Lagos summit you registered for—no login link requested.
+      timestamp: '10:10'
+    - id: card-4
+      channel: QR PDF
+      sender: hr@yourbank.com (Suspicious Reply-To)
+      subject: 2026 Pension & Salary Band Survey — Scan to View
+      snippet: Internal-looking email with external Reply-To asking staff to scan a QR code to log in
+        and view bonus bands.
+      timestamp: '10:12'
+    - id: card-5
+      channel: WhatsApp
+      sender: External Auditor (Known Contact)
+      subject: QR link to shared audit folder
+      snippet: Auditor sends a QR code instead of the standard SharePoint invite link used last quarter.
+      timestamp: '10:15'
+- id: debrief
   type: terminal
-  title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  title: Quishing Blitz Cleared
+  body: QR codes are just disguised links. Never scan an email QR code to log in to Microsoft 365, payroll,
+    or MFA—go straight to your official corporate bookmark.

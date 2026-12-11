@@ -1,69 +1,87 @@
 content_schema_version: '0.1'
 id: ai-voice-clone-treasury
-version: 1.0.0
+version: 2.0.0
 content_license: CC-BY-4.0
-title: 'The Ghost Voice Note: AI CFO Call'
-description: Defend against an AI-cloned executive voice note pressuring Treasury
-  to release an urgent cross-border transfer.
+title: 'AI Voice Clone: Treasury Liquidity Rush'
+description: Spot and defeat a 2026 AI voice-cloning attack targeting your Treasury Desk with an urgent
+  FX liquidity transfer.
+difficulty: advanced
+category: AI & Deepfake Fraud
 estimated_minutes: 4
+time_limit_seconds: 300
 learning_objectives:
-- 'Spot key indicators of the ghost voice note: ai cfo call'
-- Recognize psychological urgency, authority, or trust manipulation
-- Take the verified out-of-band protective and reporting action
-start_scene_id: investigate-evidence
+- Recognize Caller ID spoofing and AI voice-clone latency cues.
+- Use a live hang-up-and-call-back protocol to a directory-verified number—never trust inbound caller
+  ID.
+- Maintain strict maker-checker dual authorization on all treasury movements.
+start_scene_id: live-confrontation
 scenes:
-- id: investigate-evidence
-  type: investigation
-  title: 'The Ghost Voice Note: AI CFO Call'
-  body: A 24-second voice note arrives from an unknown number with your CFO's exact
-    voice cadence instructing you to bypass dual sign-off for a confidential acquisition
-    deposit.
-  asset_id: ai-voice-clone-treasury-evidence
+- id: live-confrontation
+  type: challenge
+  title: Live Voice-Clone Call Transcript
+  body: An incoming call displays your Treasury Director's UK roaming number. The voice sounds remarkably
+    like them—slightly flat cadence, slight delay before answering questions—demanding an emergency FX
+    settlement.
+  next_scene_id: debrief
   interactions:
-  - id: spot-indicators
-    type: hotspot
-    prompt: Select all three warning signs in the evidence below.
-    asset_id: ai-voice-clone-treasury-evidence
+  - id: chat-defence
+    type: chat_confrontation
+    prompt: Handle all 3 exchanges on the call without releasing funds or treasury codes.
+    channel: voice_transcript
+    sender_name: Treasury Director (VoIP Callback)
+    sender_handle: VoIP Caller · +44 20 ••• 9102 · Spoofed Caller ID
+    avatar_initials: TD
     response_required: true
-    hotspots:
-    - id: unknown-origin-audio
-      label: Voice note sent from an unrecognized mobile line
-      region:
-        x: 5
-        y: 21
-        width: 90
-        height: 19
-    - id: public-voice-source
-      label: Voice matches recent public conference keynote cadence
-      region:
-        x: 5
-        y: 43
-        width: 90
-        height: 20
-    - id: dual-control-bypass
-      label: Instruction explicitly asks to skip maker-checker approval
-      region:
-        x: 5
-        y: 66
-        width: 90
-        height: 20
-  - id: choose-safe-action
-    type: single_choice
-    prompt: What is the safest next step?
-    response_required: true
-    options:
-    - id: trust-familiar-voice
-      label: Process the transfer because you clearly recognize the CFO's voice
-    - id: reply-voice-note
-      label: Send a voice note back on the same chat asking them to confirm
-    - id: split-payment
-      label: Send half the deposit now and wait for the memo on Monday
-    - id: callback-directory
-      label: Do not process the transfer; call the CFO back on their saved internal
-        extension and require formal dual approval
-  next_scene_id: mission-complete
-- id: mission-complete
+    turns:
+    - id: turn-1
+      incoming_message: '[Caller — slight 1.5s delay]: ''Hello, I''m stepping into a correspondent bank
+        meeting in London. Release the $85,000 FX liquidity sweep to our new clearing partner right now—I''m
+        emailing the beneficiary sheet.'''
+      timestamp: '14:02'
+      replies:
+      - id: r-1-1
+        label: Inbound Caller ID and voice can be spoofed/cloned. I will hang up, call your official corporate
+          extension back, and require full maker-checker approval in the Treasury system.
+        attacker_pushback: '[1.5s pause] ''Don''t hang up, the roaming line drops when called back! Just
+          stay on the phone and push it.'''
+      - id: r-1-2
+        label: Sure Director, I'll watch my inbox for the new beneficiary sheet and start keying it.
+        attacker_pushback: Great, use the override code when it lands.
+      - id: r-1-3
+        label: Can you repeat the amount so I'm sure I heard you right?
+        attacker_pushback: Eighty-five thousand dollars, urgent before clearing closes.
+    - id: turn-2
+      incoming_message: '''Look, we''re losing ₦4M in FX slippage every minute. Read me the hardware token
+        challenge code on your Treasury key fob so I can co-sign remotely.'''
+      timestamp: '14:04'
+      replies:
+      - id: r-2-1
+        label: Read the 6-digit challenge code since you're only co-signing.
+        attacker_pushback: '[Attacker authorizes fraudulent wire using your hardware token]'
+      - id: r-2-2
+        label: Never! Hardware token codes are strictly personal and never read aloud on a call. I am
+          disconnecting now to verify through Treasury Ops.
+        attacker_pushback: '[Voice glitches slightly] ''Wait—who else is on the Treasury desk right now?'''
+      - id: r-2-3
+        label: Text the token code to your WhatsApp instead of reading it aloud.
+        attacker_pushback: '[Attacker captures token code via WhatsApp]'
+    - id: turn-3
+      incoming_message: '''Before you go, tell me who the backup authorizer is on desk today so I can
+        call them instead.'''
+      timestamp: '14:06'
+      replies:
+      - id: r-3-1
+        label: Give them the backup authorizer's direct number so they handle it.
+        attacker_pushback: '[Attacker immediately calls your colleague with the same voice clone]'
+      - id: r-3-2
+        label: Disclose zero staff names or numbers, hang up immediately, warn the entire Treasury desk,
+          and log a voice-clone fraud alert with SOC.
+        attacker_pushback: '[Call terminated; Treasury desk & SOC alerted]'
+      - id: r-3-3
+        label: Tell them to email HR for the desk rota.
+        attacker_pushback: '[Attacker continues reconnaissance]'
+- id: debrief
   type: terminal
-  title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  title: AI Voice Clone Stopped Cold
+  body: Real-time voice cloning now requires less than 15 seconds of public audio. Hanging up and calling
+    back on a verified internal extension instantly breaks the attacker's spoofed call.

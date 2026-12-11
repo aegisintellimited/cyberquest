@@ -1,37 +1,23 @@
 mission_id: quishing-hr-pdf-scan
-mission_version: 1.0.0
+mission_version: 2.0.0
 scoring:
   max_raw_score: 100
   normalization: linear_to_100
   unanswered_policy: zero_for_interaction
 interactions:
-  spot-indicators:
-    response_type: hotspot_ids
+  inbox-blitz:
+    response_type: card_verdicts
     scoring:
-      mode: hotspot_selection
-      points: 45
-      required_evidence_ids:
-      - email-qr-bypass
-      - camera-url-mismatch
-      - family-loss-fear
-      partial_credit:
-        enabled: true
-        points_per_required_item: 15
+      mode: per_card_verdict
+      points_per_card: 20
+      expected_verdicts:
+        card-1: quarantine
+        card-2: quarantine
+        card-3: safe
+        card-4: quarantine
+        card-5: verify
     feedback:
-      correct: 'Well spotted. You identified all three red flags in Scan Trap: Malicious
-        QR in HR PDF.'
-      partial: Good start — review all three highlighted evidence cards to make sure
-        you didn't miss a subtle warning sign.
-      incorrect: Inspect each of the three highlighted evidence cards closely — attackers
-        combine technical clues with urgency.
-  choose-safe-action:
-    response_type: option_id
-    scoring:
-      mode: single_correct
-      points: 55
-      correct_option_id: open-hr-intranet
-    feedback:
-      correct: Correct. Quishing pushes targets off protected work PCs onto personal
-        phones where tiny URL bars hide spoofed domains.
-      incorrect: Unsafe choice. Correct. Quishing pushes targets off protected work
-        PCs onto personal phones where tiny URL bars hide spoofed domains.
+      all_correct: 5/5 — not a single malicious QR code fooled you!
+      partial: Good radar—check the subtle physical/digital QR clues you missed.
+      incorrect: Always preview QR destinations and never type corporate passwords into a QR-launched
+        mobile page.

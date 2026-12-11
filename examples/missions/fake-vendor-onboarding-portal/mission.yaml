@@ -3,8 +3,8 @@ id: fake-vendor-onboarding-portal
 version: 1.0.0
 content_license: CC-BY-4.0
 title: Supply-Chain Vendor Portal Impersonation
-description: Spot fake procurement and supplier onboarding portals harvesting corporate
-  credentials and bank/tax certificates.
+description: Spot fake procurement and supplier onboarding portals harvesting corporate credentials and
+  bank/tax certificates.
 estimated_minutes: 4
 learning_objectives:
 - Spot key indicators of supply-chain vendor portal impersonation
@@ -15,9 +15,9 @@ scenes:
 - id: investigate-evidence
   type: investigation
   title: Supply-Chain Vendor Portal Impersonation
-  body: Business Development receives an email claiming a major enterprise client
-    is migrating supplier portals and will suspend your approved vendor status unless
-    you sign in with Microsoft 365 and upload tax/bank docs today.
+  body: Business Development receives an email claiming a major enterprise client is migrating supplier
+    portals and will suspend your approved vendor status unless you sign in with Microsoft 365 and upload
+    tax/bank docs today.
   asset_id: fake-vendor-onboarding-portal-evidence
   interactions:
   - id: spot-indicators
@@ -34,8 +34,7 @@ scenes:
         width: 90
         height: 19
     - id: lookalike-client-domain
-      label: Portal URL mimics the enterprise client's name on a newly registered
-        domain
+      label: Portal URL mimics the enterprise client's name on a newly registered domain
       region:
         x: 5
         y: 43
@@ -54,11 +53,10 @@ scenes:
     response_required: true
     options:
     - id: upload-fast
-      label: Sign in and upload your bank and tax certificates so invoices aren't
-        paused
+      label: Sign in and upload your bank and tax certificates so invoices aren't paused
     - id: verify-client-procurement
-      label: Do not sign in or upload corporate documents; contact your known account
-        manager at the client directly to verify any portal migration
+      label: Do not sign in or upload corporate documents; contact your known account manager at the client
+        directly to verify any portal migration
     - id: use-generic-admin
       label: Use a shared sales mailbox password to test the portal
     - id: forward-finance-sign
@@ -67,5 +65,7 @@ scenes:
 - id: mission-complete
   type: terminal
   title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce these defensive
+    habits.
+difficulty: standard
+category: Vendor & Invoice Fraud

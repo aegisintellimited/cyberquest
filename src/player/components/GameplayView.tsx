@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
+  ArrowDown,
   CheckCircle2,
   AlertTriangle,
   Clock,
@@ -13,8 +15,25 @@ import {
   GripVertical,
   FileWarning,
   Check,
+  Volume2,
+  VolumeX,
+  MessageSquareWarning,
+  Zap,
+  ShieldAlert,
+  ShieldCheck,
+  PhoneCall,
+  Sparkles,
+  ListOrdered,
 } from 'lucide-react';
 import { playerRequest, PlayerApiError } from '../api';
+import {
+  isSfxMuted,
+  setSfxMuted,
+  playClick,
+  playCorrect,
+  playPartial,
+  playWrong,
+} from '../sfx';
 import type {
   AttemptDetail,
   BadgeUnlock,
@@ -58,6 +77,8 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
   const [showGuides, setShowGuides] = useState(true);
   const [assetFailed, setAssetFailed] = useState(false);
   const [hoveredHotspot, setHoveredHotspot] = useState<string | null>(null);
+  const [muted, setMuted] = useState<boolean>(() => isSfxMuted());
+  const [floatPop, setFloatPop] = useState<{ text: string; tone: 'good' | 'warn' | 'bad' } | null>(null);
 
   // Per-interaction draft answers
   const [selectedHotspots, setSelectedHotspots] = useState<Record<string, string[]>>({});
@@ -67,6 +88,13 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
     null
   );
   const [dragOverZone, setDragOverZone] = useState<string | null>(null);
+
+  // New Game Mode draft states
+  const [chatChoices, setChatChoices] = useState<Record<string, Record<string, string>>>({});
+  const [blitzVerdicts, setBlitzVerdicts] = useState<Record<string, Record<string, string>>>({});
+  const [blitzIndex, setBlitzIndex] = useState<Record<string, number>>({});
+  const [seqOrders, setSeqOrders] = useState<Record<string, string[]>>({});
+  const [draggingStep, setDraggingStep] = useState<{ interactionId: string; stepId: string } | null>(null);
 
   // Submission status & accumulated progression rewards
   const [submittingId, setSubmittingId] = useState<string | null>(null);
@@ -105,7 +133,18 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
 
   const interactions = activeScene?.interactions || [];
 
-  // Identify inspect/hotspot interaction for the Evidence Stage overlay
+  // Initialize sequence orders for sequence_order interactions
+  useEffect(() => {
+    for (const inter of interactions) {
+      if (inter.type === 'sequence_order' && Array.isArray(inter.steps) && inter.steps.length > 0) {
+        setSeqOrders((prev) => {
+          if (prev[inter.id]?.length) return prev;
+          return { ...prev, [inter.id]: inter.steps!.map((s) => s.id) };
+        });
+      }
+    }
+  }, [interactions]);
+
   const inspectInteraction = useMemo(
     () => interactions.find((i) => i.type === 'inspect' || i.type === 'hotspot') || null,
     [interactions]
@@ -120,9 +159,15 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
       )}?attempt_id=${encodeURIComponent(attempt.attempt_id)}`
     : null;
 
+  const isSplitLayout = Boolean(assetUrl && !assetFailed);
+
   const allSceneInteractionsSubmitted =
     interactions.length > 0 &&
     interactions.every((inter) => Boolean(attempt.submissions[inter.id]));
+
+  const submittedCount = interactions.filter((inter) => Boolean(attempt.submissions[inter.id])).length;
+  const progressPct =
+    interactions.length > 0 ? Math.round((submittedCount / interactions.length) * 100) : 0;
 
   const mergeProgressionAndComplete = useCallback(
     (
@@ -145,61 +190,62 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
     [onComplete]
   );
 
-  // If the attempt was already completed/timed out upon loading, go straight to debrief
   useEffect(() => {
     if (initialAttempt.status === 'completed') {
       mergeProgressionAndComplete(initialAttempt);
     }
   }, [initialAttempt, mergeProgressionAndComplete]);
 
-  // Countdown tick & automatic server-authoritative grading at 00:00
   useEffect(() => {
     if (attempt.status !== 'active' || deadlineMs === null) return;
     let cancelled = false;
 
     const triggerAutoGrade = async () => {
+      if (expiryTriggeredRef.current) return;
+      expiryTriggeredRef.current = true;
       setAutoGrading(true);
       setSubmitError(null);
-      for (let retry = 0; retry < 4 && !cancelled; retry += 1) {
+      try {
+        const res = await playerRequest<{
+          attempt: AttemptDetail;
+          progression?: { xp_awarded?: XpAward[]; badges_unlocked?: BadgeUnlock[] };
+        }>(`/api/attempts/${encodeURIComponent(attempt.attempt_id)}/expire`, {
+          method: 'POST',
+        });
+        if (!cancelled && res?.attempt) {
+          mergeProgressionAndComplete(
+            res.attempt,
+            res.progression?.xp_awarded || [],
+            res.progression?.badges_unlocked || []
+          );
+          return;
+        }
+      } catch {
         try {
-          const res = await playerRequest<{
-            expired: boolean;
-            attempt: AttemptDetail;
-            progression?: { xp_awarded: XpAward[]; badges_unlocked: BadgeUnlock[] };
-          }>(`/api/attempts/${encodeURIComponent(attempt.attempt_id)}/expire`, {
-            method: 'POST',
-          });
-          if (cancelled) return;
-          if (res.expired || res.attempt.status === 'completed') {
-            mergeProgressionAndComplete(
-              res.attempt,
-              res.progression?.xp_awarded || [],
-              res.progression?.badges_unlocked || []
-            );
-            return;
-          }
-          // Server clock may be a fraction of a second behind client; brief wait and re-check
-          if (res.attempt.expires_at && res.attempt.server_now) {
-            const nextDl = computeDeadlineMs(res.attempt);
-            if (nextDl !== null && nextDl - Date.now() > 2000) {
-              setDeadlineMs(nextDl);
+          const latest = await playerRequest<AttemptDetail>(
+            `/api/attempts/${encodeURIComponent(attempt.attempt_id)}`
+          );
+          if (!cancelled) {
+            if (latest.status === 'completed') {
+              mergeProgressionAndComplete(latest);
+              return;
+            }
+            const nextDl = computeDeadlineMs(latest);
+            if (nextDl && nextDl > Date.now()) {
               expiryTriggeredRef.current = false;
+              setDeadlineMs(nextDl);
+              setRemainingSeconds(Math.max(1, Math.ceil((nextDl - Date.now()) / 1000)));
               setAutoGrading(false);
               return;
             }
           }
-        } catch (err) {
-          if (cancelled) return;
-          setSubmitError(
-            err instanceof Error
-              ? err.message
-              : 'Time expired. Unable to reach grading server—retrying.'
-          );
+        } catch {
+          // ignore
         }
-        await new Promise((r) => setTimeout(r, 650));
-      }
-      if (!cancelled) {
-        setAutoGrading(false);
+        if (!cancelled) {
+          setAutoGrading(false);
+          setSubmitError('Mission time expired. Refresh or return to Missions to see your final grade.');
+        }
       }
     };
 
@@ -207,36 +253,48 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
       const secs = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000));
       setRemainingSeconds(secs);
       if (secs <= 0 && !expiryTriggeredRef.current) {
-        expiryTriggeredRef.current = true;
-        void triggerAutoGrade();
+        triggerAutoGrade();
       }
     };
 
     tick();
-    const interval = window.setInterval(tick, 250);
+    const id = window.setInterval(tick, 1000);
     return () => {
       cancelled = true;
-      window.clearInterval(interval);
+      window.clearInterval(id);
     };
   }, [attempt.attempt_id, attempt.status, deadlineMs, mergeProgressionAndComplete]);
 
-  const timerExpiredOrLocked =
-    autoGrading ||
-    attempt.status !== 'active' ||
-    (remainingSeconds !== null && remainingSeconds <= 0);
+  const timerExpiredOrLocked = autoGrading || (remainingSeconds !== null && remainingSeconds <= 0);
 
-  function toggleHotspot(interactionId: string, hotspotId: string) {
+  function showFloatFeedback(text: string, tone: 'good' | 'warn' | 'bad') {
+    setFloatPop({ text, tone });
+    window.setTimeout(() => setFloatPop(null), 2400);
+  }
+
+  function handleToggleMute() {
+    const next = !muted;
+    setMuted(next);
+    setSfxMuted(next);
+    if (!next) playClick();
+  }
+
+  function toggleHotspot(interactionId: string, spotId: string) {
     if (attempt.submissions[interactionId] || timerExpiredOrLocked) return;
+    playClick();
     setSelectedHotspots((prev) => {
-      const current = new Set(prev[interactionId] || []);
-      if (current.has(hotspotId)) current.delete(hotspotId);
-      else current.add(hotspotId);
-      return { ...prev, [interactionId]: Array.from(current) };
+      const current = prev[interactionId] || [];
+      const exists = current.includes(spotId);
+      return {
+        ...prev,
+        [interactionId]: exists ? current.filter((x) => x !== spotId) : [...current, spotId],
+      };
     });
   }
 
   function assignDndItem(interactionId: string, itemId: string, zoneId: string) {
     if (attempt.submissions[interactionId] || timerExpiredOrLocked) return;
+    playClick();
     setDndMaps((prev) => ({
       ...prev,
       [interactionId]: {
@@ -244,6 +302,46 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
         [itemId]: zoneId,
       },
     }));
+  }
+
+  function chooseChatReply(interactionId: string, turnId: string, replyId: string) {
+    if (attempt.submissions[interactionId] || timerExpiredOrLocked) return;
+    playClick();
+    setChatChoices((prev) => ({
+      ...prev,
+      [interactionId]: {
+        ...(prev[interactionId] || {}),
+        [turnId]: replyId,
+      },
+    }));
+  }
+
+  function chooseBlitzVerdict(interactionId: string, cardId: string, verdictId: string, totalCards: number) {
+    if (attempt.submissions[interactionId] || timerExpiredOrLocked) return;
+    playClick();
+    setBlitzVerdicts((prev) => ({
+      ...prev,
+      [interactionId]: {
+        ...(prev[interactionId] || {}),
+        [cardId]: verdictId,
+      },
+    }));
+    setBlitzIndex((prev) => {
+      const cur = prev[interactionId] ?? 0;
+      return { ...prev, [interactionId]: Math.min(totalCards - 1, cur + 1) };
+    });
+  }
+
+  function moveSequenceStep(interactionId: string, fromIdx: number, toIdx: number) {
+    if (attempt.submissions[interactionId] || timerExpiredOrLocked) return;
+    playClick();
+    setSeqOrders((prev) => {
+      const list = [...(prev[interactionId] || [])];
+      if (fromIdx < 0 || toIdx < 0 || fromIdx >= list.length || toIdx >= list.length) return prev;
+      const [moved] = list.splice(fromIdx, 1);
+      list.splice(toIdx, 0, moved);
+      return { ...prev, [interactionId]: list };
+    });
   }
 
   async function handleSubmitInteraction(interaction: MissionInteraction) {
@@ -258,9 +356,7 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
         return;
       }
       responsePayload =
-        interaction.type === 'hotspot'
-          ? { hotspot_ids: ids }
-          : { evidence_ids: ids };
+        interaction.type === 'hotspot' ? { hotspot_ids: ids } : { evidence_ids: ids };
     } else if (interaction.type === 'single_choice') {
       const chosen = selectedOptions[interaction.id];
       if (!chosen) {
@@ -276,6 +372,25 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
         return;
       }
       responsePayload = { item_zone_map: map };
+    } else if (interaction.type === 'chat_confrontation') {
+      const turns = interaction.turns || [];
+      const map = chatChoices[interaction.id] || {};
+      if (Object.keys(map).length < turns.length) {
+        setSubmitError('Respond to all messages in the conversation before submitting.');
+        return;
+      }
+      responsePayload = { turn_choices: map };
+    } else if (interaction.type === 'triage_blitz') {
+      const cards = interaction.cards || [];
+      const map = blitzVerdicts[interaction.id] || {};
+      if (Object.keys(map).length < cards.length) {
+        setSubmitError(`Triage all ${cards.length} alerts before submitting your blitz.`);
+        return;
+      }
+      responsePayload = { verdicts: map };
+    } else if (interaction.type === 'sequence_order') {
+      const ordered = seqOrders[interaction.id] || (interaction.steps || []).map((s) => s.id);
+      responsePayload = { ordered_step_ids: ordered };
     }
 
     setSubmittingId(interaction.id);
@@ -303,6 +418,17 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
           result.progression?.badges_unlocked || []
         );
         return;
+      }
+
+      if (result.outcome === 'correct') {
+        playCorrect();
+        showFloatFeedback(`+${result.score_awarded} pts · Direct Hit!`, 'good');
+      } else if (result.outcome === 'partial') {
+        playPartial();
+        showFloatFeedback(`+${result.score_awarded} pts · Partial Credit`, 'warn');
+      } else {
+        playWrong();
+        showFloatFeedback('0 pts · Review Debrief', 'bad');
       }
 
       if (result.progression?.xp_awarded?.length) {
@@ -354,7 +480,7 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
             return;
           }
         } catch {
-          // fall through to show error message
+          // ignore
         }
       }
       setSubmitError(err instanceof Error ? err.message : 'Could not submit response.');
@@ -364,6 +490,7 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
   }
 
   function handleAdvance() {
+    playClick();
     if (attempt.status === 'completed') {
       onComplete(attempt, earnedXp, unlockedBadges);
       return;
@@ -385,7 +512,7 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
       : isPartial
       ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'
       : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200';
-    const label = isCorrect ? 'Correct' : isPartial ? 'Partially correct' : 'Needs review';
+    const label = isCorrect ? 'Direct Hit — Correct' : isPartial ? 'Partially Correct' : 'Needs Review';
     const Icon = isCorrect ? CheckCircle2 : isPartial ? Info : AlertTriangle;
 
     return (
@@ -417,213 +544,226 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
 
   return (
     <div className="space-y-6">
-      {/* Focused Mission Header Strip */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-5 py-4 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-4 min-w-0">
-          <button
-            type="button"
-            onClick={onExit}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Missions</span>
-          </button>
-
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-              <span className="font-semibold bq-accent-text">
-                {attempt.mode === 'practice' ? 'Practice Replay' : 'Official Mission'}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums">
-                Stage {currentStageIndex + 1} of {Math.max(1, playableScenes.length)}
-              </span>
-            </div>
-            <h1 className="text-lg font-bold text-slate-900 dark:text-slate-50 truncate">
-              {attempt.mission.title}
-            </h1>
-          </div>
+      {/* Executive Dark-Navy Game HUD */}
+      <div className="relative rounded-2xl bg-[#0B1220] text-white border border-[#223250] overflow-hidden shadow-md">
+        <div className="h-1 w-full bg-slate-800">
+          <div
+            className="h-full bg-gradient-to-r from-[#14B8A6] to-[#E8A33D] transition-all duration-500"
+            style={{ width: `${Math.max(12, progressPct)}%` }}
+          />
         </div>
 
-        <div className="flex items-center gap-6 shrink-0">
-          {remainingSeconds !== null && (
-            <div className="text-right pr-6 border-r border-slate-200 dark:border-slate-800">
-              <div
-                className={`inline-flex items-center justify-end gap-1 text-[11px] font-medium ${
-                  autoGrading || remainingSeconds <= 30
-                    ? 'text-rose-700 dark:text-rose-400'
-                    : remainingSeconds <= 60
-                    ? 'text-amber-700 dark:text-amber-400'
-                    : 'text-slate-500 dark:text-slate-400'
-                }`}
-              >
-                {autoGrading || remainingSeconds <= 30 ? (
-                  <AlertTriangle className="w-3 h-3 shrink-0" />
-                ) : (
-                  <Clock className="w-3 h-3 shrink-0" />
-                )}
-                <span>
-                  {autoGrading
-                    ? 'Time up · Grading'
-                    : remainingSeconds <= 30
-                    ? 'Final seconds'
-                    : remainingSeconds <= 60
-                    ? 'Under 1 minute'
-                    : 'Time remaining'}
+        <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <button
+              type="button"
+              onClick={onExit}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/15 text-slate-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Missions</span>
+            </button>
+
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#5EEAD4]">
+                <span>{attempt.mode === 'practice' ? 'Practice Run' : 'Official Mission'}</span>
+                <span className="text-slate-500">·</span>
+                <span className="text-slate-300 tabular-nums">
+                  Stage {currentStageIndex + 1}/{Math.max(1, playableScenes.length)}
                 </span>
               </div>
-              <div
-                aria-live="polite"
-                className={`text-lg font-bold font-mono tabular-nums ${
-                  autoGrading || remainingSeconds <= 30
-                    ? 'text-rose-700 dark:text-rose-400'
-                    : remainingSeconds <= 60
-                    ? 'text-amber-700 dark:text-amber-400'
-                    : 'text-slate-900 dark:text-slate-50'
+              <h1 className="text-base sm:text-lg font-bold text-white truncate">
+                {attempt.mission.title}
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4 sm:gap-5 shrink-0">
+            {floatPop && (
+              <span
+                className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold animate-bounce ${
+                  floatPop.tone === 'good'
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                    : floatPop.tone === 'warn'
+                    ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40'
+                    : 'bg-rose-500/20 text-rose-200 border border-rose-400/40'
                 }`}
               >
-                {formatCountdown(remainingSeconds)}
-              </div>
-            </div>
-          )}
-
-          <div className="text-right">
-            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              Live score
-            </div>
-            <div className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-slate-50">
-              {Math.round(attempt.normalized_score)}%
-              <span className="ml-1.5 text-xs font-normal text-slate-400">
-                ({Math.round(attempt.raw_score)}/{attempt.max_raw_score})
+                <Sparkles className="w-3.5 h-3.5" />
+                {floatPop.text}
               </span>
+            )}
+
+            <button
+              type="button"
+              onClick={handleToggleMute}
+              title={muted ? 'Unmute game sound effects' : 'Mute game sound effects'}
+              className="p-2 rounded-lg bg-white/5 hover:bg-white/15 text-slate-300 transition-colors cursor-pointer"
+            >
+              {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4 text-[#14B8A6]" />}
+            </button>
+
+            {remainingSeconds !== null && (
+              <div className="text-right pr-4 border-r border-slate-700/80">
+                <div
+                  className={`inline-flex items-center justify-end gap-1 text-[10px] uppercase tracking-wider font-semibold ${
+                    autoGrading || remainingSeconds <= 30
+                      ? 'text-rose-400 animate-pulse'
+                      : remainingSeconds <= 60
+                      ? 'text-[#E8A33D]'
+                      : 'text-slate-400'
+                  }`}
+                >
+                  <Clock className="w-3 h-3 shrink-0" />
+                  <span>{autoGrading ? 'Grading' : 'Timer'}</span>
+                </div>
+                <div
+                  aria-live="polite"
+                  className={`text-lg font-bold font-mono tabular-nums ${
+                    autoGrading || remainingSeconds <= 30
+                      ? 'text-rose-400'
+                      : remainingSeconds <= 60
+                      ? 'text-[#E8A33D]'
+                      : 'text-white'
+                  }`}
+                >
+                  {formatCountdown(remainingSeconds)}
+                </div>
+              </div>
+            )}
+
+            <div className="text-right">
+              <div className="text-[10px] uppercase tracking-wider font-semibold text-slate-400">
+                Score
+              </div>
+              <div className="text-lg font-bold font-mono tabular-nums text-[#E8A33D]">
+                {Math.round(attempt.normalized_score)}%
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Split-Pane Evidence Desk (60% Evidence Stage / 40% Decision Deck) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* LEFT PANE: Interactive Evidence Stage */}
-        <section className="lg:col-span-7 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                Evidence Desk
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {inspectInteraction && !inspectSubmitted
-                  ? 'Click highlighted areas directly on the artifact or use the checklist.'
-                  : 'Inspect the scenario artifact carefully before deciding.'}
-              </p>
-            </div>
+      {/* Main Playfield: Split-Pane for Evidence Desk, or Centered Full-Stage for Interactive Game Modes */}
+      <div className={isSplitLayout ? 'grid grid-cols-1 lg:grid-cols-12 gap-6 items-start' : 'max-w-4xl mx-auto space-y-5'}>
+        {isSplitLayout && (
+          <section className="lg:col-span-7 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  Forensic Evidence Desk
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {inspectInteraction && !inspectSubmitted
+                    ? 'Tap red-flag zones directly on the artifact or select them in the checklist.'
+                    : 'Inspect the scenario artifact carefully before deciding.'}
+                </p>
+              </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              {inspectInteraction && (
+              <div className="flex items-center gap-2 shrink-0">
+                {inspectInteraction && (
+                  <button
+                    type="button"
+                    onClick={() => setShowGuides((v) => !v)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {showGuides ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                    <span>{showGuides ? 'Guides on' : 'Guides off'}</span>
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => setShowGuides((v) => !v)}
+                  onClick={() => setZoomed((z) => !z)}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  {showGuides ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                  <span>{showGuides ? 'Guides on' : 'Guides off'}</span>
+                  {zoomed ? <ZoomOut className="w-3.5 h-3.5" /> : <ZoomIn className="w-3.5 h-3.5" />}
+                  <span>{zoomed ? 'Fit' : 'Zoom'}</span>
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setZoomed((z) => !z)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                {zoomed ? <ZoomOut className="w-3.5 h-3.5" /> : <ZoomIn className="w-3.5 h-3.5" />}
-                <span>{zoomed ? 'Fit' : 'Zoom'}</span>
-              </button>
+              </div>
             </div>
-          </div>
 
-          <div className="p-5 sm:p-6 bg-slate-100/70 dark:bg-slate-950/70 overflow-auto">
-            {assetUrl && !assetFailed ? (
-              <div
-                className={`relative mx-auto transition-transform duration-200 origin-top-left ${
-                  zoomed ? 'w-[125%]' : 'w-full'
-                }`}
-              >
-                <img
-                  src={assetUrl}
-                  alt={`Scenario evidence for ${activeScene.title}`}
-                  referrerPolicy="no-referrer"
-                  onError={() => setAssetFailed(true)}
-                  className="w-full h-auto block rounded-xl border border-slate-200 dark:border-slate-800 bg-white shadow-xs select-none"
-                />
+            <div className="p-5 sm:p-6 bg-slate-100/70 dark:bg-slate-950/70 overflow-auto">
+              {assetUrl && !assetFailed ? (
+                <div
+                  className={`relative mx-auto transition-transform duration-200 origin-top-left ${
+                    zoomed ? 'w-[125%]' : 'w-full'
+                  }`}
+                >
+                  <img
+                    src={assetUrl}
+                    alt={`Scenario evidence for ${activeScene.title}`}
+                    referrerPolicy="no-referrer"
+                    onError={() => setAssetFailed(true)}
+                    className="w-full h-auto block rounded-xl border border-slate-200 dark:border-slate-800 bg-white shadow-xs select-none"
+                  />
 
-                {/* Interactive Hotspot Region Overlays mapped from mission.yaml */}
-                {inspectInteraction &&
-                  (inspectInteraction.hotspots || []).map((spot, idx) => {
-                    if (!spot.region) return null;
-                    const isSelected = activeInspectSelection.includes(spot.id);
-                    const isHovered = hoveredHotspot === spot.id;
-                    const visible = showGuides || isSelected || isHovered;
+                  {inspectInteraction &&
+                    (inspectInteraction.hotspots || []).map((spot, idx) => {
+                      if (!spot.region) return null;
+                      const isSelected = activeInspectSelection.includes(spot.id);
+                      const isHovered = hoveredHotspot === spot.id;
+                      const visible = showGuides || isSelected || isHovered;
 
-                    return (
-                      <button
-                        key={spot.id}
-                        type="button"
-                        disabled={inspectSubmitted || timerExpiredOrLocked}
-                        aria-pressed={isSelected}
-                        aria-label={spot.label}
-                        title={spot.label}
-                        onMouseEnter={() => setHoveredHotspot(spot.id)}
-                        onMouseLeave={() => setHoveredHotspot(null)}
-                        onClick={() => toggleHotspot(inspectInteraction.id, spot.id)}
-                        style={{
-                          left: `${spot.region.x}%`,
-                          top: `${spot.region.y}%`,
-                          width: `${spot.region.width}%`,
-                          height: `${spot.region.height}%`,
-                        }}
-                        className={`absolute rounded-lg transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
-                          isSelected
-                            ? 'border-2 border-emerald-500 bg-emerald-500/20 shadow-sm'
-                            : isHovered
-                            ? 'border-2 border-sky-500 bg-sky-500/15'
-                            : visible
-                            ? 'border-2 border-dashed border-sky-500/60 bg-sky-500/5 hover:bg-sky-500/15'
-                            : 'border border-transparent bg-transparent'
-                        } ${inspectSubmitted ? 'cursor-default' : ''}`}
-                      >
-                        <span
-                          className={`absolute -top-2.5 -left-2.5 w-6 h-6 rounded-full text-[11px] font-mono font-bold flex items-center justify-center shadow-xs transition-opacity ${
+                      return (
+                        <button
+                          key={spot.id}
+                          type="button"
+                          disabled={inspectSubmitted || timerExpiredOrLocked}
+                          aria-pressed={isSelected}
+                          aria-label={spot.label}
+                          title={spot.label}
+                          onMouseEnter={() => setHoveredHotspot(spot.id)}
+                          onMouseLeave={() => setHoveredHotspot(null)}
+                          onClick={() => toggleHotspot(inspectInteraction.id, spot.id)}
+                          style={{
+                            left: `${spot.region.x}%`,
+                            top: `${spot.region.y}%`,
+                            width: `${spot.region.width}%`,
+                            height: `${spot.region.height}%`,
+                          }}
+                          className={`absolute rounded-lg transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
                             isSelected
-                              ? 'bg-emerald-600 text-white opacity-100'
+                              ? 'border-2 border-emerald-500 bg-emerald-500/20 shadow-sm'
+                              : isHovered
+                              ? 'border-2 border-teal-400 bg-teal-400/15'
                               : visible
-                              ? 'bg-slate-900 text-white opacity-95'
-                              : 'opacity-0'
-                          }`}
+                              ? 'border-2 border-dashed border-amber-400/70 bg-amber-400/5 hover:bg-amber-400/15'
+                              : 'border border-transparent bg-transparent'
+                          } ${inspectSubmitted ? 'cursor-default' : ''}`}
                         >
-                          {isSelected ? <Check className="w-3.5 h-3.5" /> : idx + 1}
-                        </span>
-                      </button>
-                    );
-                  })}
-              </div>
-            ) : (
-              <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-10 text-center space-y-2">
-                <FileWarning className="w-7 h-7 text-slate-400 mx-auto" />
-                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-                  {activeScene?.title}
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                  Review the scenario briefing and complete the interactive checks on the right.
-                </p>
-              </div>
-            )}
-          </div>
-        </section>
+                          <span
+                            className={`absolute -top-2.5 -left-2.5 w-6 h-6 rounded-full text-[11px] font-mono font-bold flex items-center justify-center shadow-xs transition-opacity ${
+                              isSelected
+                                ? 'bg-emerald-600 text-white opacity-100'
+                                : visible
+                                ? 'bg-[#0B1220] text-[#E8A33D] border border-[#E8A33D]/60 opacity-95'
+                                : 'opacity-0'
+                            }`}
+                          >
+                            {isSelected ? <Check className="w-3.5 h-3.5" /> : idx + 1}
+                          </span>
+                        </button>
+                      );
+                    })}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-10 text-center space-y-2">
+                  <FileWarning className="w-7 h-7 text-slate-400 mx-auto" />
+                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                    {activeScene?.title}
+                  </p>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
 
-        {/* RIGHT PANE: Briefing & Interactive Decision Deck */}
-        <section className="lg:col-span-5 space-y-5">
+        {/* INTERACTIVE DECISION DECK */}
+        <section className={isSplitLayout ? 'lg:col-span-5 space-y-5' : 'space-y-5'}>
           {/* Scene Briefing */}
-          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-2.5">
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 capitalize">
-              {activeScene?.type || 'Scenario'} briefing
+          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wider bq-accent-text">
+              {activeScene?.type || 'Mission'} Briefing
             </p>
             <h2 className="text-xl font-bold text-slate-900 dark:text-slate-50">
               {activeScene?.title}
@@ -645,7 +785,6 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
             </div>
           )}
 
-          {/* Interactions Stack */}
           {interactions.map((inter, index) => {
             const submitted = attempt.submissions[inter.id];
             const isBusy = submittingId === inter.id;
@@ -653,7 +792,7 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
             return (
               <div
                 key={inter.id}
-                className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4"
+                className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4"
               >
                 <div className="space-y-1">
                   <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -664,7 +803,7 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
                   </h3>
                 </div>
 
-                {/* INSPECT / HOTSPOT */}
+                {/* MODE 1 & 2: INSPECT / HOTSPOT */}
                 {(inter.type === 'inspect' || inter.type === 'hotspot') && (
                   <div className="space-y-3">
                     <div className="space-y-2">
@@ -689,7 +828,7 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
                               checked
                                 ? 'bq-accent-surface font-semibold'
                                 : hovered
-                                ? 'border-sky-400 bg-sky-50/60 dark:bg-sky-950/30 text-slate-900 dark:text-slate-100'
+                                ? 'border-teal-400 bg-teal-50/60 dark:bg-teal-950/30 text-slate-900 dark:text-slate-100'
                                 : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60'
                             }`}
                           >
@@ -715,17 +854,13 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
                         onClick={() => handleSubmitInteraction(inter)}
                         className="w-full py-2.5 px-4 rounded-xl text-sm font-semibold bq-btn-primary disabled:opacity-50 cursor-pointer"
                       >
-                        {autoGrading
-                          ? 'Grading mission...'
-                          : isBusy
-                          ? 'Checking findings...'
-                          : 'Confirm Findings'}
+                        {autoGrading ? 'Grading…' : isBusy ? 'Checking findings…' : 'Confirm Findings'}
                       </button>
                     )}
                   </div>
                 )}
 
-                {/* SINGLE CHOICE */}
+                {/* MODE 3: SINGLE CHOICE */}
                 {inter.type === 'single_choice' && (
                   <div className="space-y-3">
                     <div className="space-y-2" role="radiogroup" aria-label={inter.prompt}>
@@ -741,9 +876,10 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
                             role="radio"
                             aria-checked={chosen}
                             disabled={Boolean(submitted) || timerExpiredOrLocked}
-                            onClick={() =>
-                              setSelectedOptions((prev) => ({ ...prev, [inter.id]: opt.id }))
-                            }
+                            onClick={() => {
+                              playClick();
+                              setSelectedOptions((prev) => ({ ...prev, [inter.id]: opt.id }));
+                            }}
                             className={`w-full text-left px-4 py-3.5 rounded-xl border text-sm transition-colors flex items-start gap-3 cursor-pointer disabled:cursor-default ${
                               chosen
                                 ? 'bq-accent-surface font-semibold'
@@ -752,9 +888,7 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
                           >
                             <span
                               className={`mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                                chosen
-                                  ? 'border-current'
-                                  : 'border-slate-300 dark:border-slate-600'
+                                chosen ? 'border-current' : 'border-slate-300 dark:border-slate-600'
                               }`}
                             >
                               {chosen && <span className="w-2 h-2 rounded-full bg-current" />}
@@ -772,20 +906,15 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
                         onClick={() => handleSubmitInteraction(inter)}
                         className="w-full py-2.5 px-4 rounded-xl text-sm font-semibold bq-btn-primary disabled:opacity-50 cursor-pointer"
                       >
-                        {autoGrading
-                          ? 'Grading mission...'
-                          : isBusy
-                          ? 'Evaluating decision...'
-                          : 'Submit Decision'}
+                        {autoGrading ? 'Grading…' : isBusy ? 'Evaluating…' : 'Submit Decision'}
                       </button>
                     )}
                   </div>
                 )}
 
-                {/* DRAG AND DROP (Real Drag + Accessible Click Buttons) */}
+                {/* MODE 4: DRAG AND DROP */}
                 {inter.type === 'drag_and_drop' && (
                   <div className="space-y-4">
-                    {/* Drop Zones */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {(inter.zones || []).map((zone) => {
                         const map = submitted
@@ -808,11 +937,7 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
                             onDrop={(e) => {
                               e.preventDefault();
                               setDragOverZone(null);
-                              if (
-                                !submitted &&
-                                draggingItem &&
-                                draggingItem.interactionId === inter.id
-                              ) {
+                              if (!submitted && draggingItem && draggingItem.interactionId === inter.id) {
                                 assignDndItem(inter.id, draggingItem.itemId, zone.id);
                                 setDraggingItem(null);
                               }
@@ -827,9 +952,7 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
                               {zone.label}
                             </div>
                             {placedItems.length === 0 ? (
-                              <p className="text-xs text-slate-400">
-                                Drop messages here or select below
-                              </p>
+                              <p className="text-xs text-slate-400">Drop items here or tap a lane below</p>
                             ) : (
                               <div className="space-y-1.5">
                                 {placedItems.map((it) => (
@@ -847,7 +970,6 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
                       })}
                     </div>
 
-                    {/* Draggable + Keyboard/Click-Assignable Cards */}
                     <div className="space-y-2.5">
                       {(inter.items || []).map((item) => {
                         const map = submitted
@@ -911,35 +1033,432 @@ export function GameplayView({ initialAttempt, onExit, onComplete }: GameplayVie
                         onClick={() => handleSubmitInteraction(inter)}
                         className="w-full py-2.5 px-4 rounded-xl text-sm font-semibold bq-btn-primary disabled:opacity-50 cursor-pointer"
                       >
-                        {autoGrading
-                          ? 'Grading mission...'
-                          : isBusy
-                          ? 'Checking classifications...'
-                          : 'Submit Classifications'}
+                        {autoGrading ? 'Grading…' : isBusy ? 'Checking…' : 'Submit Classifications'}
                       </button>
                     )}
                   </div>
                 )}
+
+                {/* MODE 5: LIVE CHAT / WHATSAPP / TEAMS CONFRONTATION */}
+                {inter.type === 'chat_confrontation' && (() => {
+                  const turns = inter.turns || [];
+                  const chosenMap = submitted
+                    ? ((submitted.response?.turn_choices as Record<string, string>) || {})
+                    : chatChoices[inter.id] || {};
+                  const isVoice = inter.channel === 'voice_transcript';
+                  const isTeams = inter.channel === 'teams';
+                  const headerBg = isTeams
+                    ? 'bg-[#2B2D6E]'
+                    : isVoice
+                    ? 'bg-[#0B1220]'
+                    : 'bg-[#075E54]';
+                  const answeredCount = turns.filter((t) => Boolean(chosenMap[t.id])).length;
+
+                  return (
+                    <div className="space-y-4">
+                      <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm">
+                        {/* Simulated Messaging App Header */}
+                        <div className={`${headerBg} text-white px-4 py-3 flex items-center justify-between gap-3`}>
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-10 h-10 rounded-full bg-white/15 border border-white/25 flex items-center justify-center text-sm font-bold shrink-0">
+                              {isVoice ? <PhoneCall className="w-4 h-4 text-[#E8A33D]" /> : (inter.avatar_initials || 'EX')}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-sm font-bold truncate">
+                                {inter.sender_name || 'External Contact'}
+                              </div>
+                              <div className="text-[11px] text-white/80 truncate">
+                                {inter.sender_handle || 'Unverified external sender'}
+                              </div>
+                            </div>
+                          </div>
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide bg-amber-400/20 text-amber-200 border border-amber-300/40 shrink-0">
+                            <MessageSquareWarning className="w-3 h-3" />
+                            {isVoice ? 'Live Call' : isTeams ? 'External Chat' : 'WhatsApp'}
+                          </span>
+                        </div>
+
+                        {/* Chat Thread */}
+                        <div className="p-4 sm:p-5 bg-slate-100/80 dark:bg-slate-950/70 space-y-5">
+                          {turns.map((turn, tIdx) => {
+                            const prevAnswered = tIdx === 0 || Boolean(chosenMap[turns[tIdx - 1].id]);
+                            if (!prevAnswered && !submitted) return null;
+                            const chosenReplyId = chosenMap[turn.id];
+                            const chosenReply = (turn.replies || []).find((r) => r.id === chosenReplyId);
+
+                            return (
+                              <div key={turn.id} className="space-y-3">
+                                {/* Incoming Attacker Bubble */}
+                                <div className="flex justify-start">
+                                  <div className="max-w-[88%] rounded-2xl rounded-tl-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-4 py-3 shadow-xs">
+                                    <div className="flex items-center justify-between gap-3 mb-1">
+                                      <span className="text-[11px] font-bold text-[#0E6B73] dark:text-[#14B8A6]">
+                                        {inter.sender_name || 'Sender'}
+                                      </span>
+                                      {turn.timestamp && (
+                                        <span className="text-[10px] font-mono text-slate-400">
+                                          {turn.timestamp}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p className="text-sm text-slate-800 dark:text-slate-100 leading-relaxed">
+                                      {turn.incoming_message}
+                                    </p>
+                                  </div>
+                                </div>
+
+                                {/* Reply Choices OR Chosen Outgoing Bubble */}
+                                {!submitted && (
+                                  <div className="pl-4 sm:pl-10 space-y-2">
+                                    <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                      Choose your reply (Turn {tIdx + 1} of {turns.length}):
+                                    </div>
+                                    {(turn.replies || []).map((rep) => {
+                                      const isPicked = chosenReplyId === rep.id;
+                                      return (
+                                        <button
+                                          key={rep.id}
+                                          type="button"
+                                          disabled={timerExpiredOrLocked}
+                                          onClick={() => chooseChatReply(inter.id, turn.id, rep.id)}
+                                          className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm transition-all cursor-pointer ${
+                                            isPicked
+                                              ? 'bg-[#0E6B73] text-white border-[#0E6B73] font-medium shadow-xs'
+                                              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#14B8A6]'
+                                          }`}
+                                        >
+                                          {rep.label}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+
+                                {submitted && chosenReply && (
+                                  <div className="flex justify-end">
+                                    <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-[#0E6B73] text-white px-4 py-2.5 text-sm">
+                                      {chosenReply.label}
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* Real-time Attacker Reaction Bubble */}
+                                {chosenReply?.attacker_pushback && (
+                                  <div className="flex justify-start">
+                                    <div className="max-w-[85%] rounded-2xl rounded-tl-sm bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 px-3.5 py-2 text-xs text-amber-950 dark:text-amber-200 italic">
+                                      {chosenReply.attacker_pushback}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {!submitted && (
+                        <button
+                          type="button"
+                          disabled={isBusy || timerExpiredOrLocked || answeredCount < turns.length}
+                          onClick={() => handleSubmitInteraction(inter)}
+                          className="w-full py-3 px-4 rounded-xl text-sm font-semibold bq-btn-primary disabled:opacity-50 cursor-pointer"
+                        >
+                          {autoGrading
+                            ? 'Grading…'
+                            : isBusy
+                            ? 'Evaluating conversation…'
+                            : answeredCount < turns.length
+                            ? `Respond to all ${turns.length} turns (${answeredCount}/${turns.length})`
+                            : 'Complete & Score Confrontation'}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {/* MODE 6: RAPID-FIRE INBOX DEFENDER ("TRIAGE BLITZ") */}
+                {inter.type === 'triage_blitz' && (() => {
+                  const cards = inter.cards || [];
+                  const verdicts = inter.verdicts || [];
+                  const chosenMap = submitted
+                    ? ((submitted.response?.verdicts as Record<string, string>) || {})
+                    : blitzVerdicts[inter.id] || {};
+                  const activeIdx = Math.min(cards.length - 1, blitzIndex[inter.id] ?? 0);
+                  const activeCard = cards[activeIdx];
+                  const triagedCount = cards.filter((c) => Boolean(chosenMap[c.id])).length;
+
+                  const toneBtn = (tone?: string, active?: boolean) => {
+                    if (tone === 'safe') {
+                      return active
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                        : 'border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-950/60';
+                    }
+                    if (tone === 'warn') {
+                      return active
+                        ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
+                        : 'border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-950/60';
+                    }
+                    return active
+                      ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+                      : 'border-rose-200 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/30 text-rose-800 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-950/60';
+                  };
+
+                  return (
+                    <div className="space-y-4">
+                      {/* Quick Progress Pill Strip */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0E6B73] dark:text-[#14B8A6]">
+                          <Zap className="w-4 h-4 text-[#E8A33D]" />
+                          <span>
+                            Blitz Progress: {triagedCount} / {cards.length} triaged
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          {cards.map((c, idx) => {
+                            const hasVal = Boolean(chosenMap[c.id]);
+                            const isCurrent = idx === activeIdx;
+                            return (
+                              <button
+                                key={c.id}
+                                type="button"
+                                onClick={() => setBlitzIndex((prev) => ({ ...prev, [inter.id]: idx }))}
+                                className={`w-7 h-7 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
+                                  isCurrent
+                                    ? 'bg-[#0B1220] text-[#E8A33D] ring-2 ring-[#E8A33D]'
+                                    : hasVal
+                                    ? 'bg-teal-100 dark:bg-teal-900/50 text-teal-800 dark:text-teal-200'
+                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                                }`}
+                              >
+                                {idx + 1}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Focused Active Alert Card */}
+                      {activeCard && (
+                        <div className="rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-gradient-to-b from-slate-50 to-white dark:from-slate-900 dark:to-slate-950 p-5 space-y-4 shadow-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide bg-[#0B1220] text-[#5EEAD4]">
+                              {activeCard.channel}
+                            </span>
+                            <span className="text-xs font-mono text-slate-500">
+                              Alert {activeIdx + 1} of {cards.length}
+                              {activeCard.timestamp ? ` · ${activeCard.timestamp}` : ''}
+                            </span>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <div className="text-xs text-slate-500 dark:text-slate-400">
+                              From:{' '}
+                              <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
+                                {activeCard.sender}
+                              </span>
+                            </div>
+                            <h4 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-50">
+                              {activeCard.subject}
+                            </h4>
+                            <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed bg-white dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 rounded-xl p-3.5">
+                              {activeCard.snippet}
+                            </p>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                            {verdicts.map((v) => {
+                              const picked = chosenMap[activeCard.id] === v.id;
+                              return (
+                                <button
+                                  key={v.id}
+                                  type="button"
+                                  disabled={Boolean(submitted) || timerExpiredOrLocked}
+                                  onClick={() =>
+                                    chooseBlitzVerdict(inter.id, activeCard.id, v.id, cards.length)
+                                  }
+                                  className={`px-3.5 py-3 rounded-xl border text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-default ${toneBtn(
+                                    v.tone,
+                                    picked
+                                  )}`}
+                                >
+                                  {v.tone === 'safe' ? (
+                                    <ShieldCheck className="w-4 h-4 shrink-0" />
+                                  ) : v.tone === 'danger' ? (
+                                    <ShieldAlert className="w-4 h-4 shrink-0" />
+                                  ) : (
+                                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                                  )}
+                                  <span>{v.label}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Compact Summary of All 5 Cards */}
+                      <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
+                        {cards.map((c, idx) => {
+                          const vObj = verdicts.find((v) => v.id === chosenMap[c.id]);
+                          return (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => setBlitzIndex((prev) => ({ ...prev, [inter.id]: idx }))}
+                              className={`text-left p-2 rounded-xl border text-[11px] transition-colors cursor-pointer ${
+                                idx === activeIdx
+                                  ? 'border-[#0E6B73] bg-teal-50/50 dark:bg-teal-950/30'
+                                  : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                              }`}
+                            >
+                              <div className="font-bold text-slate-700 dark:text-slate-200 truncate">
+                                #{idx + 1} {c.channel}
+                              </div>
+                              <div className="text-slate-500 truncate mt-0.5">
+                                {vObj ? vObj.label : 'Pending…'}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {!submitted && (
+                        <button
+                          type="button"
+                          disabled={isBusy || timerExpiredOrLocked || triagedCount < cards.length}
+                          onClick={() => handleSubmitInteraction(inter)}
+                          className="w-full py-3 px-4 rounded-xl text-sm font-semibold bq-btn-primary disabled:opacity-50 cursor-pointer"
+                        >
+                          {autoGrading
+                            ? 'Grading…'
+                            : isBusy
+                            ? 'Scoring blitz…'
+                            : triagedCount < cards.length
+                            ? `Triage all ${cards.length} alerts (${triagedCount}/${cards.length})`
+                            : 'Submit All Blitz Verdicts'}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {/* MODE 7: CRISIS RESPONSE SEQUENCER ("CONTAIN THE BREACH") */}
+                {inter.type === 'sequence_order' && (() => {
+                  const stepsById = new Map((inter.steps || []).map((s) => [s.id, s]));
+                  const currentOrder = submitted
+                    ? ((submitted.response?.ordered_step_ids as string[]) || [])
+                    : seqOrders[inter.id] || (inter.steps || []).map((s) => s.id);
+
+                  return (
+                    <div className="space-y-4">
+                      {inter.incident_badge && (
+                        <div className="rounded-xl bg-rose-950/90 text-rose-100 border border-rose-700/60 px-4 py-2.5 flex items-center gap-2.5 text-xs font-bold tracking-wide">
+                          <ListOrdered className="w-4 h-4 text-[#E8A33D] shrink-0" />
+                          <span>{inter.incident_badge}</span>
+                        </div>
+                      )}
+
+                      <div className="space-y-2.5">
+                        {currentOrder.map((stepId, idx) => {
+                          const step = stepsById.get(stepId);
+                          if (!step) return null;
+                          return (
+                            <div
+                              key={step.id}
+                              draggable={!submitted}
+                              onDragStart={() => setDraggingStep({ interactionId: inter.id, stepId: step.id })}
+                              onDragOver={(e) => {
+                                if (!submitted) e.preventDefault();
+                              }}
+                              onDrop={(e) => {
+                                e.preventDefault();
+                                if (!submitted && draggingStep && draggingStep.interactionId === inter.id) {
+                                  const fromIdx = currentOrder.indexOf(draggingStep.stepId);
+                                  if (fromIdx !== -1 && fromIdx !== idx) {
+                                    moveSequenceStep(inter.id, fromIdx, idx);
+                                  }
+                                  setDraggingStep(null);
+                                }
+                              }}
+                              className={`rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/50 p-3.5 flex items-start gap-3 transition-colors ${
+                                !submitted ? 'cursor-grab active:cursor-grabbing hover:border-[#14B8A6]' : ''
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 shrink-0">
+                                {!submitted && <GripVertical className="w-4 h-4 text-slate-400" />}
+                                <span className="w-7 h-7 rounded-lg bg-[#0B1220] text-[#E8A33D] font-mono text-xs font-bold flex items-center justify-center">
+                                  {idx + 1}
+                                </span>
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                                  {step.label}
+                                </div>
+                                {step.detail && (
+                                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
+                                    {step.detail}
+                                  </p>
+                                )}
+                              </div>
+                              {!submitted && (
+                                <div className="flex flex-col gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    aria-label="Move step up"
+                                    disabled={idx === 0 || timerExpiredOrLocked}
+                                    onClick={() => moveSequenceStep(inter.id, idx, idx - 1)}
+                                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 cursor-pointer"
+                                  >
+                                    <ArrowUp className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label="Move step down"
+                                    disabled={idx === currentOrder.length - 1 || timerExpiredOrLocked}
+                                    onClick={() => moveSequenceStep(inter.id, idx, idx + 1)}
+                                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 cursor-pointer"
+                                  >
+                                    <ArrowDown className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {!submitted && (
+                        <button
+                          type="button"
+                          disabled={isBusy || timerExpiredOrLocked}
+                          onClick={() => handleSubmitInteraction(inter)}
+                          className="w-full py-3 px-4 rounded-xl text-sm font-semibold bq-btn-primary disabled:opacity-50 cursor-pointer"
+                        >
+                          {autoGrading ? 'Grading…' : isBusy ? 'Evaluating containment…' : 'Execute Containment Sequence'}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {submitted && renderFeedback(submitted)}
               </div>
             );
           })}
 
-          {/* Scene Completion Continue CTA */}
           {allSceneInteractionsSubmitted && (
-            <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 flex items-center justify-between gap-4">
-              <div className="text-sm text-slate-600 dark:text-slate-300">
+            <div className="rounded-2xl bg-[#0B1220] text-white border border-[#223250] p-5 flex items-center justify-between gap-4">
+              <div className="text-sm text-slate-200">
                 {attempt.status === 'completed'
-                  ? 'All decisions evaluated. Ready for your mission debrief.'
-                  : 'Stage complete. Continue to the next stage.'}
+                  ? 'Mission complete — open your rank & debrief.'
+                  : 'Stage cleared. Continue to the next stage.'}
               </div>
               <button
                 type="button"
                 onClick={handleAdvance}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bq-btn-primary whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#E8A33D] hover:bg-[#d8942f] text-[#0B1220] whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <span>{attempt.status === 'completed' ? 'View Debrief' : 'Continue'}</span>
+                <span>{attempt.status === 'completed' ? 'View Rank & Debrief' : 'Continue'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>

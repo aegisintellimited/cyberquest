@@ -1,39 +1,22 @@
 mission_id: shoulder-surfing-transit
-mission_version: 1.0.0
+mission_version: 2.0.0
 scoring:
   max_raw_score: 100
   normalization: linear_to_100
   unanswered_policy: zero_for_interaction
 interactions:
-  spot-indicators:
-    response_type: hotspot_ids
+  channel-sort:
+    response_type: item_zone_map
     scoring:
-      mode: hotspot_selection
-      points: 45
-      required_evidence_ids:
-      - no-privacy-screen
-      - loud-deal-call
-      - unattended-laptop-bag
-      partial_credit:
-        enabled: true
-        points_per_required_item: 15
+      mode: per_item_correct_placement
+      points_per_item: 25
+      expected_placements:
+        item-1: safe-travel
+        item-2: risky-travel
+        item-3: risky-travel
+        item-4: safe-travel
     feedback:
-      correct: Well spotted. You identified all three red flags in Shoulder Surfing
-        in Lounges & Cafés.
-      partial: Good start — review all three highlighted evidence cards to make sure
-        you didn't miss a subtle warning sign.
-      incorrect: Inspect each of the three highlighted evidence cards closely — attackers
-        combine technical clues with urgency.
-  choose-safe-action:
-    response_type: option_id
-    scoring:
-      mode: single_correct
-      points: 55
-      correct_option_id: use-privacy-filter-lock
-    feedback:
-      correct: Correct. Visual hacking (shoulder surfing) and overheard calls leak
-        confidential business data in seconds. Privacy filters, headphones, and locking
-        every time are essential habits.
-      incorrect: Unsafe choice. Correct. Visual hacking (shoulder surfing) and overheard
-        calls leak confidential business data in seconds. Privacy filters, headphones,
-        and locking every time are essential habits.
+      all_correct: 4/4 — executive-ready travel security!
+      partial: Good travel awareness—check the subtle public exposure cue.
+      incorrect: Use privacy filters, corporate VPN/hotspot, and private spaces for sensitive calls while
+        travelling.

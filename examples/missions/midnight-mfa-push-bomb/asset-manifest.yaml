@@ -1,13 +1,1 @@
-assets:
-- id: midnight-mfa-push-bomb-evidence
-  path: assets/midnight-mfa-push-bomb-evidence.svg
-  media_type: image/svg+xml
-  sha256: 7379d8c070d5d914b840c096a3cd7a1012fee50ac0e1f8bc46f7009f6493637e
-  licence: CC-BY-4.0
-  source: Created as original programmatic SVG vector artwork for the CyberQuest 53-Week
-    Pan-African & Global mission library (fictional organisations only)
-  attribution: CyberQuest by BaitCheck Mission Authoring Team (CC-BY-4.0)
-  alt_text: Mobile Lock Screen — 9 Repeated MFA Prompts — Stop an MFA fatigue attack
-    where a thief spams push approvals at night and then calls pretending to be IT
-    Security.
-  decorative: false
+assets: []

@@ -1,66 +1,87 @@
-content_schema_version: "0.1"
-id: "was-that-really-you"
-version: "1.0.0"
-content_license: "CC-BY-4.0"
-title: "Was That Really You?"
-description: "Evaluate an urgent executive payment directive with revised beneficiary details and choose the safe verification and response path."
+content_schema_version: '0.1'
+id: was-that-really-you
+version: 2.0.0
+content_license: CC-BY-4.0
+title: Was That Really You? Deepfake Call + BEC
+description: Face a 2026 dual-channel BEC attack combining a spoofed executive email with a live AI-deepfake
+  video/voice call pressuring you to switch an urgent settlement account.
+difficulty: advanced
+category: AI & Deepfake Fraud
 estimated_minutes: 4
+time_limit_seconds: 300
 learning_objectives:
-  - "Recognise business email compromise (BEC), lookalike domains, and executive impersonation indicators"
-  - "Understand that familiar names, photos, caller IDs, and AI-synthesized voices do not independently establish identity"
-  - "Independently verify sensitive financial requests through out-of-band corporate channels before altering payment instructions"
-  - "Enforce mandatory dual-control approvals and report payment fraud attempts promptly"
-start_scene_id: "inspect-executive-directive"
+- Recognize deepfake call artifacts (choppy feed, no interactive Q&A, 'camera freezing', urgent secrecy).
+- Never accept bank-mandate changes via video call or chat without documented dual-channel callback verification.
+- Use a safe challenge question or official internal channel before triggering Fraud/SOC escalation.
+start_scene_id: live-confrontation
 scenes:
-  - id: "inspect-executive-directive"
-    type: "investigation"
-    title: "Urgent Executive Wire Request"
-    body: "An urgent payment directive has arrived in the Finance Operations queue, purportedly from the Chief Financial Officer, Mrs. Funke Adeyemi. The email instructs you to route ₦45,500,000 to a revised vendor bank account immediately, insists you bypass the usual dual-signoff committee review to avoid late penalties, and was followed by a realistic WhatsApp audio note. Examine the request and decide how to act."
-    asset_id: "executive-impersonation-email"
-    interactions:
-      - id: "identify-fraud-indicators"
-        type: "inspect"
-        prompt: "Identify all three critical indicators of executive impersonation and payment fraud in this communication."
-        asset_id: "executive-impersonation-email"
-        response_required: true
-        hotspots:
-          - id: "spoofed-sender-domain"
-            label: "Lookalike sender domain (apextrust-finance.com) impersonating the official bank domain"
-            region: { x: 4, y: 18, width: 92, height: 14 }
-          - id: "unverified-beneficiary-change"
-            label: "Unverified alteration of beneficiary name and bank account details from contract on file"
-            region: { x: 4, y: 44, width: 92, height: 17 }
-          - id: "bypass-approval-directive"
-            label: "Directive to bypass mandatory dual-control review under urgency and secrecy"
-            region: { x: 4, y: 65, width: 92, height: 16 }
-      - id: "verify-executive-identity"
-        type: "single_choice"
-        prompt: "How must you verify whether this payment request genuinely originated from the CFO?"
-        response_required: true
-        options:
-          - id: "call-provided-assistant-phone"
-            label: "Call the private executive assistant number (+234 809 555 0199) provided in the email"
-          - id: "trust-ai-voice-note"
-            label: "Trust the WhatsApp voice note since the vocal pitch and cadence match Mrs. Adeyemi's voice"
-          - id: "independent-corporate-verification"
-            label: "Independently contact the CFO via her known internal corporate extension, official workplace directory number, or in person"
-          - id: "reply-to-email-asking-confirmation"
-            label: "Reply to the email asking the sender to re-confirm the account details before disbursing"
-      - id: "respond-to-payment-request"
-        type: "single_choice"
-        prompt: "What immediate action must you take regarding the requested ₦45,500,000 transaction?"
-        response_required: true
-        options:
-          - id: "withhold-and-report-incident"
-            label: "Place the payment on immediate hold, require formal out-of-band vendor callback and dual sign-off, and report the BEC attempt to InfoSec / Fraud Prevention"
-          - id: "pay-initial-tranche"
-            label: "Disburse an initial ₦5,000,000 advance to meet the deadline while waiting for dual-signoff confirmation"
-          - id: "wire-to-original-account"
-            label: "Wire the full amount immediately, but send it to the vendor's original registered bank account instead of the new one"
-          - id: "forward-to-public-teams-channel"
-            label: "Forward the email to the general Finance Teams chat asking colleagues if anyone knows about this new bank account"
-    next_scene_id: "mission-complete"
-  - id: "mission-complete"
-    type: "terminal"
-    title: "Payment Fraud Defeated"
-    body: "Your actions have been recorded. Review the technical feedback to reinforce the identity verification and financial dual-control principles that safeguard corporate assets against executive impersonation."
+- id: live-confrontation
+  type: challenge
+  title: Dual-Channel Deepfake + BEC Confrontation
+  body: You were just pulled into a brief, choppy video call with someone looking and sounding like your
+    Group CFO, followed by chat instructions to swap a $140,000 supplier wire before the European market
+    closes.
+  next_scene_id: debrief
+  interactions:
+  - id: chat-defence
+    type: chat_confrontation
+    prompt: Respond across all 3 turns to defeat the deepfake + BEC social-engineering sequence.
+    channel: teams
+    sender_name: Group CFO — Video Briefing Chat
+    sender_handle: cfo.office@group-exec-portal.co · External Guest
+    avatar_initials: CF
+    response_required: true
+    turns:
+    - id: turn-1
+      incoming_message: Sorry my video froze in that call—bad hotel Wi-Fi in London. As I just said on
+        video, swap today's $140k vendor wire to our new UK escrow IBAN immediately. Sending the PDF now.
+      timestamp: '15:10'
+      replies:
+      - id: r-1-1
+        label: Since I just saw you on video, I'll update the IBAN in treasury right away.
+        attacker_pushback: Perfect, bypass the vendor onboarding wait so it clears before 4pm.
+      - id: r-1-2
+        label: Even after a video call, all beneficiary IBAN changes require callback verification to
+          the vendor's registered phone number plus dual Treasury sign-off.
+        attacker_pushback: This is a confidential M&A deal! You cannot tell anyone in Treasury or call
+          the vendor yet.
+      - id: r-1-3
+        label: Send me a selfie holding your passport on WhatsApp and I'll process it.
+        attacker_pushback: Don't be ridiculous, I'm your CFO—just process the wire!
+    - id: turn-2
+      incoming_message: I am authorizing an executive override of the callback rule under project NDA.
+        Do not discuss with the Financial Controller until tomorrow.
+      timestamp: '15:12'
+      replies:
+      - id: r-2-1
+        label: An executive cannot unilaterally waive dual-control wire rules over external guest chat.
+          I am calling the CFO's office via our internal PBX and looping in the Controller.
+        attacker_pushback: Hold on—at least confirm our current USD liquidity balance in the London Nostro
+          account here.
+      - id: r-2-2
+        label: Understood, since it's an NDA project I will process half ($70k) today.
+        attacker_pushback: Send the $70k now and I'll confirm receipt.
+      - id: r-2-3
+        label: Email me the NDA override from this external guest address and I'll sign it.
+        attacker_pushback: Sending the NDA PDF right now—process the wire as soon as it lands.
+    - id: turn-3
+      incoming_message: Fine, forget the wire for now—just paste our current Nostro liquidity balance
+        and today's SWIFT batch list so I can brief the Board.
+      timestamp: '15:14'
+      replies:
+      - id: r-3-1
+        label: Paste the balance summary since no money is moving.
+        attacker_pushback: '[Attacker maps exact treasury balances for next spear-phish]'
+      - id: r-3-2
+        label: Refuse all financial disclosure, preserve the guest meeting link and chat logs, and immediately
+          alert SOC and Treasury Operations.
+        attacker_pushback: '[Deepfake BEC incident logged; guest link quarantined]'
+      - id: r-3-3
+        label: Leave the meeting quietly without notifying Treasury.
+        attacker_pushback: '[Attacker immediately invites your colleague to the same deepfake room]'
+- id: debrief
+  type: terminal
+  title: Deepfake BEC Defeated
+  body: Modern BEC syndicates clone executive faces and voices from conference keynotes and earnings calls.
+    Because eyes and ears can now be fooled, mandatory out-of-band callback and dual-approval workflows
+    are your unbreakable shield.

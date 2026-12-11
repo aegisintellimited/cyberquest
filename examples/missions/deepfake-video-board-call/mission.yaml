@@ -3,8 +3,8 @@ id: deepfake-video-board-call
 version: 1.0.0
 content_license: CC-BY-4.0
 title: Deepfake Video Call on Teams/Zoom
-description: Recognize synthetic real-time video impersonation during a rushed 'private
-  executive briefing' call.
+description: Recognize synthetic real-time video impersonation during a rushed 'private executive briefing'
+  call.
 estimated_minutes: 4
 learning_objectives:
 - Spot key indicators of deepfake video call on teams/zoom
@@ -15,9 +15,8 @@ scenes:
 - id: investigate-evidence
   type: investigation
   title: Deepfake Video Call on Teams/Zoom
-  body: You join an unexpected video call where the Group CFO appears on low-resolution
-    camera with slight lip-sync lag, asks everyone else to stay muted, and requests
-    an immediate confidential transfer.
+  body: You join an unexpected video call where the Group CFO appears on low-resolution camera with slight
+    lip-sync lag, asks everyone else to stay muted, and requests an immediate confidential transfer.
   asset_id: deepfake-video-board-call-evidence
   interactions:
   - id: spot-indicators
@@ -59,11 +58,13 @@ scenes:
     - id: email-iban-later
       label: Pay first and send an email summary to Treasury afterward
     - id: hang-up-verify
-      label: End the call, do not release funds, verify via your internal corporate
-        directory, and escalate to Security Operations
+      label: End the call, do not release funds, verify via your internal corporate directory, and escalate
+        to Security Operations
   next_scene_id: mission-complete
 - id: mission-complete
   type: terminal
   title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce these defensive
+    habits.
+difficulty: advanced
+category: AI & Deepfake Fraud

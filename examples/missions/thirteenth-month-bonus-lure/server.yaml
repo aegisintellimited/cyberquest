@@ -1,37 +1,22 @@
 mission_id: thirteenth-month-bonus-lure
-mission_version: 1.0.0
+mission_version: 2.0.0
 scoring:
   max_raw_score: 100
   normalization: linear_to_100
   unanswered_policy: zero_for_interaction
 interactions:
-  spot-indicators:
-    response_type: hotspot_ids
+  inbox-blitz:
+    response_type: card_verdicts
     scoring:
-      mode: hotspot_selection
-      points: 45
-      required_evidence_ids:
-      - seasonal-emotion-hook
-      - external-hr-domain
-      - requests-bank-plus-pw
-      partial_credit:
-        enabled: true
-        points_per_required_item: 15
+      mode: per_card_verdict
+      points_per_card: 20
+      expected_verdicts:
+        card-1: quarantine
+        card-2: safe
+        card-3: quarantine
+        card-4: verify
+        card-5: quarantine
     feedback:
-      correct: Well spotted. You identified all three red flags in 13th-Month Bonus
-        & Tax Relief Bait.
-      partial: Good start — review all three highlighted evidence cards to make sure
-        you didn't miss a subtle warning sign.
-      incorrect: Inspect each of the three highlighted evidence cards closely — attackers
-        combine technical clues with urgency.
-  choose-safe-action:
-    response_type: option_id
-    scoring:
-      mode: single_correct
-      points: 55
-      correct_option_id: check-hris-bookmark
-    feedback:
-      correct: Correct. Attackers align campaigns with payday and bonus cycles. Always
-        navigate to HR portals using your own bookmark.
-      incorrect: Unsafe choice. Correct. Attackers align campaigns with payday and
-        bonus cycles. Always navigate to HR portals using your own bookmark.
+      all_correct: Clean sweep! You kept your payroll credentials safe from every seasonal trap.
+      partial: Good catch on the obvious scams—double-check the edge cases.
+      incorrect: Never open unexpected bonus spreadsheets or sign in through links in payday emails.

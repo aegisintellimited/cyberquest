@@ -1,69 +1,52 @@
 content_schema_version: '0.1'
 id: tailgating-restricted-floor
-version: 1.0.0
+version: 2.0.0
 content_license: CC-BY-4.0
-title: Tailgating Into a Restricted Floor
-description: Handle polite social engineering at badge-controlled doors, server rooms,
-  and treasury floors without being rude or unsafe.
+title: Restricted Operations Floor Intrusion Response
+description: An unbadged 'printer technician' tailgated behind staff onto the restricted Treasury/IT floor
+  and left a small black box near a wall Ethernet port. Sequence the response.
+difficulty: beginner
+category: Physical & Insider Security
 estimated_minutes: 4
+time_limit_seconds: 300
 learning_objectives:
-- Spot key indicators of tailgating into a restricted floor
-- Recognize psychological urgency, authority, or trust manipulation
-- Take the verified out-of-band protective and reporting action
-start_scene_id: investigate-evidence
+- Treat unbadged access + unexplained hardware near Ethernet ports as a live network-implant threat.
+- Coordinate Physical Security (CCTV/exit intercept) AND IT/SOC (port shutdown) immediately.
+- Preserve physical evidence rather than pocketing or plugging the device into your laptop.
+start_scene_id: breach-response
 scenes:
-- id: investigate-evidence
-  type: investigation
-  title: Tailgating Into a Restricted Floor
-  body: As you badge into the restricted Treasury & IT floor, a sharply dressed visitor
-    carrying two coffee cups and a parcel smiles and says 'Hands full — thanks for
-    holding the door, my badge is in my bag!'
-  asset_id: tailgating-restricted-floor-evidence
+- id: breach-response
+  type: challenge
+  title: Contain a Physical Tailgating & Drop-Box Incident
+  body: A visitor without a visible badge carried a toolkit through the badge door behind a distracted
+    colleague, hovered near an empty desk's network port, and exited quickly when challenged.
+  next_scene_id: debrief
   interactions:
-  - id: spot-indicators
-    type: hotspot
-    prompt: Select all three warning signs in the evidence below.
-    asset_id: tailgating-restricted-floor-evidence
+  - id: containment-order
+    type: sequence_order
+    prompt: Order the 5 physical + cyber response steps from FIRST (1) to LAST (5).
+    incident_badge: PHYSICAL INTRUSION · ROGUE DROP-BOX
     response_required: true
-    hotspots:
-    - id: no-visible-badge
-      label: Person is not wearing a visible staff or escorted visitor badge
-      region:
-        x: 5
-        y: 21
-        width: 90
-        height: 19
-    - id: hands-full-prop
-      label: Carrying coffee/boxes is a classic social-engineering politeness prop
-      region:
-        x: 5
-        y: 43
-        width: 90
-        height: 20
-    - id: restricted-zone-bypass
-      label: Letting someone in bypasses access logs for sensitive floors
-      region:
-        x: 5
-        y: 66
-        width: 90
-        height: 20
-  - id: choose-safe-action
-    type: single_choice
-    prompt: What is the safest next step?
-    response_required: true
-    options:
-    - id: hold-door-polite
-      label: Hold the door open so you don't look rude to a possible senior manager
-    - id: polite-challenge-escort
-      label: Politely decline to hold the door, ask them to badge in individually
-        or check in with Reception/Security for an escorted visitor pass
-    - id: let-in-ask-floor
-      label: Let them in and ask which department they are visiting once inside
-    - id: badge-twice-for-them
-      label: Tap your own badge a second time to sign them in
-  next_scene_id: mission-complete
-- id: mission-complete
+    steps:
+    - id: step-3
+      label: Secure the area without plugging the device into any workstation
+      detail: Keep staff away from the suspicious hardware so SOC/Security can photograph and bag it cleanly.
+    - id: step-1
+      label: Alert Physical Security immediately with description & exit direction
+      detail: Enable guards to intercept the unbadged visitor at building exits and flag reception CCTV.
+    - id: step-5
+      label: Enforce 802.1X NAC on wall ports & reinforce no-tailgating culture
+      detail: Disable unused Ethernet jacks and remind staff to always challenge unbadged visitors politely.
+    - id: step-2
+      label: Alert IT / SOC to disable the suspicious wall Ethernet port
+      detail: Shut down switch port connectivity immediately so any cellular drop-box loses internal LAN
+        access.
+    - id: step-4
+      label: Review access-control badge logs and CCTV timestamps
+      detail: Identify which door was tailgated and confirm no other restricted rooms were entered.
+- id: debrief
   type: terminal
-  title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  title: Physical Intrusion Contained
+  body: Red teams and real-world bank attackers use pocket-sized cellular LAN drop-boxes to gain direct
+    internal network access in 10 seconds. Challenging unbadged visitors and alerting both Security and
+    IT stops the intrusion cold.

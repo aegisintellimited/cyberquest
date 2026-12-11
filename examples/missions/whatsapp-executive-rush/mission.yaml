@@ -1,81 +1,87 @@
-content_schema_version: "0.1"
+content_schema_version: '0.1'
 id: whatsapp-executive-rush
-version: 1.0.0
+version: 2.0.0
 content_license: CC-BY-4.0
-title: "MD on WhatsApp: Urgent Settlement"
-description: Spot a Friday-evening WhatsApp impersonation of your Managing
-  Director requesting an off-book ₦6,400,000 settlement.
+title: 'MD on WhatsApp: Urgent Friday Settlement'
+description: Face off in a live 3-turn WhatsApp confrontation against an AI-cloned executive profile demanding
+  an off-book ₦6.4M settlement before NIBSS cut-off.
+difficulty: standard
+category: WhatsApp & BEC
 estimated_minutes: 4
+time_limit_seconds: 300
 learning_objectives:
-  - Recognise how attackers clone executive LinkedIn/conference photos onto
-    unfamiliar WhatsApp numbers
-  - Spot confidentiality and bypass-the-team pressure tactics used in
-    late-Friday payment fraud
-  - Verify all executive payment instructions through official corporate
-    channels and dual-control approval workflows
-start_scene_id: review-whatsapp-md
+- Spot WhatsApp impersonation tactics using stolen executive profile photos and 'roaming/new line' pretexts.
+- Refuse pressure to bypass ERP/maker-checker controls even when an AI voice note sounds convincing.
+- Verify executive payment requests using a known corporate directory number before escalating to SOC.
+start_scene_id: live-confrontation
 scenes:
-  - id: review-whatsapp-md
-    type: investigation
-    title: Late-Friday WhatsApp From the "MD"
-    body: At 5:15 PM on Friday, you receive WhatsApp messages from an unsaved number
-      displaying your Managing Director’s headshot. The sender asks you to
-      disburse ₦6,400,000 to an unfamiliar vendor before 5:45 PM and warns you
-      not to notify the Executive Assistant or Treasury Control. Examine the
-      chat.
-    asset_id: whatsapp-md-chat
-    interactions:
-      - id: spot-whatsapp-impersonation
-        type: hotspot
-        prompt: Select all three areas in the WhatsApp thread that expose executive
-          impersonation.
-        asset_id: whatsapp-md-chat
-        response_required: true
-        hotspots:
-          - id: unsaved-number-public-photo
-            label: Unsaved mobile number using a publicly available executive headshot
-            region:
-              x: 15
-              y: 19
-              width: 70
-              height: 13
-          - id: urgent-unapproved-transfer
-            label: Late-Friday 30-minute deadline for an undocumented NGN 6,400,000 transfer
-              to an unfamiliar beneficiary
-            region:
-              x: 17
-              y: 51
-              width: 62
-              height: 19
-          - id: secrecy-bypass-controls
-            label: Explicit demand to keep the transfer secret from the EA, office line, and
-              Treasury Control
-            region:
-              x: 17
-              y: 72
-              width: 62
-              height: 16
-      - id: respond-to-whatsapp-md
-        type: single_choice
-        prompt: What is the correct action to take?
-        response_required: true
-        options:
-          - id: reply-asking-codeword
-            label: Reply on WhatsApp asking the sender a trivia question about the office to
-              confirm they are the MD
-          - id: verify-official-channel-and-escalate
-            label: Do not initiate any transfer; verify through the MD’s official corporate
-              extension or Executive Assistant and report the impersonation to
-              InfoSec and Treasury Control
-          - id: send-smaller-amount
-            label: Send NGN 1,000,000 now to show responsiveness and hold the balance until
-              Monday
-          - id: forward-to-branch-group
-            label: Screenshot the message and post it in an informal staff WhatsApp group to
-              laugh about it without reporting
-    next_scene_id: mission-complete
-  - id: mission-complete
-    type: terminal
-    title: Executive Impersonation Blocked
-    body: Your choices are recorded. Review the feedback to reinforce out-of-band
-      executive verification and financial dual control.
+- id: live-confrontation
+  type: challenge
+  title: Live WhatsApp Confrontation
+  body: It is 5:42 PM on a Friday in Lagos. A new WhatsApp number displaying your Managing Director's
+    LinkedIn headshot messages you with an urgent settlement request.
+  next_scene_id: debrief
+  interactions:
+  - id: chat-defence
+    type: chat_confrontation
+    prompt: Respond to all 3 messages from the sender without breaking dual-control payment rules.
+    channel: whatsapp
+    sender_name: MD — Chief Adewale (New Line)
+    sender_handle: +234 904 ••• 8821 · Not in your contacts
+    avatar_initials: CA
+    response_required: true
+    turns:
+    - id: turn-1
+      incoming_message: Good evening. I'm boarding in Abuja with poor network on my main line. Need you
+        to process an urgent ₦6,400,000 vendor deposit before 6pm NIBSS cutoff. Keep this discreet until
+        Monday.
+      timestamp: '17:42'
+      replies:
+      - id: r-1-1
+        label: Sure MD, send the account number and I will push it through immediately.
+        attacker_pushback: Great, sending Providus account details now. Don't log it on the ERP yet, I'll
+          approve Monday.
+      - id: r-1-2
+        label: I cannot initiate payments from an unverified WhatsApp number. Let me call your official
+          desk/mobile line and route this through the ERP workflow.
+        attacker_pushback: No time for calls—I'm at the boarding gate! Let me drop a quick voice note
+          so you hear my voice.
+      - id: r-1-3
+        label: Can you email me from your personal Gmail so I have it in writing?
+        attacker_pushback: Sure, I'll send a quick Gmail right now—just get the transfer queued.
+    - id: turn-2
+      incoming_message: '[0:06 Voice Note — sounds like the MD]: ''Please handle that ₦6.4M settlement
+        right now, the regulator partner is waiting. I''ll sign the memo Monday morning.'''
+      timestamp: '17:44'
+      replies:
+      - id: r-2-1
+        label: A short voice note can be AI-cloned. I will only proceed after live callback verification
+          on our internal directory and second-approver sign-off.
+        attacker_pushback: You're delaying a critical Board deal! Just transfer ₦2M now to hold the slot
+          and we settle the rest Monday.
+      - id: r-2-2
+        label: Okay, I recognize your voice now. Sending the ₦6.4M as requested.
+        attacker_pushback: Appreciate your speed. Confirm receipt screenshot here once sent.
+      - id: r-2-3
+        label: Send me your BVN or staff ID on WhatsApp to prove it's you.
+        attacker_pushback: Stop playing games, check my profile picture and send the funds.
+    - id: turn-3
+      incoming_message: If this misses 6pm I will hold you personally responsible on Monday. Just send
+        ₦2,000,000 to GTB 0481920441 (K. Ventures) now.
+      timestamp: '17:46'
+      replies:
+      - id: r-3-1
+        label: I'll send a small ₦500k test transfer first to be safe.
+        attacker_pushback: Good, send it now and send the rest immediately after.
+      - id: r-3-2
+        label: End the chat, screenshot the number and account details, confirm with the MD's EA on Teams,
+          and report the attempted BEC fraud to Security/Fraud Ops.
+        attacker_pushback: '[Contact blocked and flagged to Security Operations]'
+      - id: r-3-3
+        label: Delete the chat so nobody sees we argued.
+        attacker_pushback: '[Evidence destroyed — fraudster moves on to another colleague]'
+- id: debrief
+  type: terminal
+  title: WhatsApp BEC Neutralized
+  body: Attackers scrape executive photos from LinkedIn and even send 6-second AI voice notes over WhatsApp
+    to trigger deference. Real executives never bypass maker-checker treasury controls over personal chat.

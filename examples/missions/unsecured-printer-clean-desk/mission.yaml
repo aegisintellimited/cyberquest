@@ -1,70 +1,53 @@
 content_schema_version: '0.1'
 id: unsecured-printer-clean-desk
-version: 1.0.0
+version: 2.0.0
 content_license: CC-BY-4.0
-title: The Abandoned Board Pack at the Printer
-description: Maintain clean-desk and secure-print hygiene to protect paper KYC files,
-  board packs, and visitor-visible screens.
+title: Clean Desk, Printers & Physical Docs Triage
+description: Classify 4 branch and head-office desk/printer habits into Secure Practice vs. Insider/Leak
+  Risk.
+difficulty: beginner
+category: Physical & Insider Security
 estimated_minutes: 4
+time_limit_seconds: 300
 learning_objectives:
-- Spot key indicators of the abandoned board pack at the printer
-- Recognize psychological urgency, authority, or trust manipulation
-- Take the verified out-of-band protective and reporting action
-start_scene_id: investigate-evidence
+- Use badge-release ('Follow-Me') printing for confidential reports and shred unneeded copies.
+- Lock workstations whenever stepping away—even for 30 seconds.
+- Never write passwords, PINs, or MFA backup codes on desk sticky notes.
+start_scene_id: classify-channels
 scenes:
-- id: investigate-evidence
-  type: investigation
-  title: The Abandoned Board Pack at the Printer
-  body: Walking past the shared corridor printer next to the external visitor lounge,
-    you spot a printed Credit Committee pack with customer IDs sitting in the tray
-    alongside a sticky note with a shared portal password.
-  asset_id: unsecured-printer-clean-desk-evidence
+- id: classify-channels
+  type: challenge
+  title: Branch Clean-Desk & Printer Sort
+  body: Even with firewalls and MFA, printed customer statements, sticky-note passwords, and unlocked
+    screens remain easy physical-leak vectors. Sort these 4 habits.
+  next_scene_id: debrief
   interactions:
-  - id: spot-indicators
-    type: hotspot
-    prompt: Select all three warning signs in the evidence below.
-    asset_id: unsecured-printer-clean-desk-evidence
+  - id: channel-sort
+    type: drag_and_drop
+    prompt: Classify all 4 workplace habits accurately.
     response_required: true
-    hotspots:
-    - id: unattended-credit-pack
-      label: Confidential Credit Committee pack left in a visitor-accessible tray
-      region:
-        x: 5
-        y: 21
-        width: 90
-        height: 19
-    - id: sticky-note-password
-      label: Handwritten password stuck to the printer/monitor bezel
-      region:
-        x: 5
-        y: 43
-        width: 90
-        height: 20
-    - id: unlocked-workstation
-      label: Nearby reception screen left unlocked while staff stepped away
-      region:
-        x: 5
-        y: 66
-        width: 90
-        height: 20
-  - id: choose-safe-action
-    type: single_choice
-    prompt: What is the safest next step?
-    response_required: true
-    options:
-    - id: leave-it-alone
-      label: Leave everything untouched so you don't interfere with another department
-    - id: photo-and-post
-      label: Take a photo of the sticky note and post it in a public staff chat
-    - id: toss-regular-bin
-      label: Drop the confidential credit pack into an unshredded regular wastebasket
-    - id: secure-docs-lock-report
-      label: Secure the printout and return it to its owner/shred bin, remove and
-        report the exposed password for immediate rotation, and remind staff to use
-        Badge-Print & Win+L
-  next_scene_id: mission-complete
-- id: mission-complete
+    items:
+    - id: item-1
+      label: Using badge-release printing and shredding draft customer loan schedules in the locked shred
+        bin
+    - id: item-2
+      label: Leaving printed VIP account statements sitting in the shared corridor printer tray overnight
+    - id: item-3
+      label: Taping a 'temporary' core-banking login password underneath your keyboard
+    - id: item-4
+      label: Pressing Win+L / Ctrl+Cmd+Q to lock your screen every time you walk to the coffee machine
+    zones:
+    - id: secure-habit
+      label: Secure Workplace Habit
+      accepts_multiple: true
+    - id: leak-risk
+      label: Security / Leak Risk
+      accepts_multiple: true
+    submission:
+      allow_unplaced_items: false
+      allow_multiple_items_per_zone: true
+- id: debrief
   type: terminal
-  title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  title: Clean-Desk Discipline Verified
+  body: Physical security is the foundation of banking trust. Badge-release printing, locked screens,
+    and cross-cut shredding eliminate effortless shoulder-surfing and document theft.

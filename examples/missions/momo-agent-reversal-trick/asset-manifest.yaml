@@ -1,13 +1,1 @@
-assets:
-- id: momo-agent-reversal-trick-evidence
-  path: assets/momo-agent-reversal-trick-evidence.svg
-  media_type: image/svg+xml
-  sha256: 365fc8db88cc66280c8fe960465ad387000db0c02c1aa92cc0cbf2cff01d7e3a
-  licence: CC-BY-4.0
-  source: Created as original programmatic SVG vector artwork for the CyberQuest 53-Week
-    Pan-African & Global mission library (fictional organisations only)
-  attribution: CyberQuest by BaitCheck Mission Authoring Team (CC-BY-4.0)
-  alt_text: Mobile SMS & Call — Fake Accidental Deposit — Defeat social engineering
-    targeting mobile-money / M-Pesa / MoMo users with fake SMS credit alerts and frantic
-    refund pleas.
-  decorative: false
+assets: []

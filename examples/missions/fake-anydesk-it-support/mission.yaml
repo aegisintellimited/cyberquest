@@ -3,8 +3,8 @@ id: fake-anydesk-it-support
 version: 1.0.0
 content_license: CC-BY-4.0
 title: The 'Remote Fix' AnyDesk Support Scam
-description: Stop an intruder posing as IT Helpdesk who pressures hybrid workers into
-  installing remote-control software.
+description: Stop an intruder posing as IT Helpdesk who pressures hybrid workers into installing remote-control
+  software.
 estimated_minutes: 4
 learning_objectives:
 - Spot key indicators of the 'remote fix' anydesk support scam
@@ -15,9 +15,8 @@ scenes:
 - id: investigate-evidence
   type: investigation
   title: The 'Remote Fix' AnyDesk Support Scam
-  body: A polite caller claiming to be IT Helpdesk says your laptop failed an overnight
-    security patch and instructs you to install AnyDesk and read them the 9-digit
-    session ID.
+  body: A polite caller claiming to be IT Helpdesk says your laptop failed an overnight security patch
+    and instructs you to install AnyDesk and read them the 9-digit session ID.
   asset_id: fake-anydesk-it-support-evidence
   interactions:
   - id: spot-indicators
@@ -59,11 +58,13 @@ scenes:
     - id: let-them-patch-fast
       label: Approve the remote prompt quickly so you don't lose Outlook
     - id: hang-up-check-portal
-      label: Hang up, never install unsolicited remote-access tools, and verify directly
-        inside your official IT Service Desk portal
+      label: Hang up, never install unsolicited remote-access tools, and verify directly inside your official
+        IT Service Desk portal
   next_scene_id: mission-complete
 - id: mission-complete
   type: terminal
   title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce these defensive
+    habits.
+difficulty: standard
+category: IT Helpdesk & RMM Fraud

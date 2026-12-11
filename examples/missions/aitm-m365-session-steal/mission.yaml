@@ -3,8 +3,8 @@ id: aitm-m365-session-steal
 version: 1.0.0
 content_license: CC-BY-4.0
 title: 'The Invisible Proxy: AiTM M365 Clone'
-description: Identify Adversary-in-the-Middle (AiTM) phishing pages that mirror Microsoft
-  365 logins and steal live MFA cookies.
+description: Identify Adversary-in-the-Middle (AiTM) phishing pages that mirror Microsoft 365 logins and
+  steal live MFA cookies.
 estimated_minutes: 4
 learning_objectives:
 - 'Spot key indicators of the invisible proxy: aitm m365 clone'
@@ -15,9 +15,8 @@ scenes:
 - id: investigate-evidence
   type: investigation
   title: 'The Invisible Proxy: AiTM M365 Clone'
-  body: A link opens a sign-in screen showing your exact company background, your
-    pre-filled work email, and an HTTPS padlock — yet something subtle in the browser
-    bar reveals an AiTM proxy.
+  body: A link opens a sign-in screen showing your exact company background, your pre-filled work email,
+    and an HTTPS padlock — yet something subtle in the browser bar reveals an AiTM proxy.
   asset_id: aitm-m365-session-steal-evidence
   interactions:
   - id: spot-indicators
@@ -57,13 +56,15 @@ scenes:
     - id: type-password-manually
       label: Manually copy-paste your password since autofill didn't appear
     - id: close-use-bookmark
-      label: Close the tab without entering credentials or MFA, access documents via
-        your bookmarked M365 portal, and report the link
+      label: Close the tab without entering credentials or MFA, access documents via your bookmarked M365
+        portal, and report the link
     - id: check-logo-match
       label: Proceed because your company's exact logo and banner are displayed
   next_scene_id: mission-complete
 - id: mission-complete
   type: terminal
   title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce these defensive
+    habits.
+difficulty: advanced
+category: MFA & Identity

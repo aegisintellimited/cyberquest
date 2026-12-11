@@ -1,46 +1,79 @@
-content_schema_version: "0.1"
-id: "spot-the-bait"
-version: "1.0.0"
-content_license: "CC-BY-4.0"
-title: "Spot the Bait"
-description: "Investigate a suspicious bank notification and choose a safe response."
-estimated_minutes: 4
+content_schema_version: '0.1'
+id: spot-the-bait
+version: 2.0.0
+content_license: CC-BY-4.0
+title: 'Spot the Bait: 2026 Multi-Channel Blitz'
+description: Rapidly triage 5 realistic banking alerts across Email, WhatsApp, SMS, and QR PDFs—separating
+  legitimate operational notices from AI-crafted phishing lures.
+difficulty: beginner
+category: Phishing & Social Engineering
+estimated_minutes: 3
+time_limit_seconds: 240
 learning_objectives:
-  - "Identify suspicious sender information"
-  - "Recognise urgency and pressure tactics"
-  - "Choose a safe independent verification action"
-start_scene_id: "inspect-message"
+- Differentiate legitimate internal notices from spoofed lookalike domains and urgency traps.
+- Know when to Verify Out-of-Band (unusual request from a real partner) vs. immediately Block & Report.
+- Build rapid multi-channel threat recognition across Email, WhatsApp, and SMS.
+start_scene_id: triage-queue
 scenes:
-  - id: "inspect-message"
-    type: "investigation"
-    title: "Something doesn't look right"
-    body: "A message claims your bank account will be restricted today. Investigate it before deciding what to do."
-    asset_id: "suspicious-email"
-    interactions:
-      - id: "identify-red-flags"
-        type: "inspect"
-        prompt: "Select both areas you would investigate."
-        asset_id: "suspicious-email"
-        hotspots:
-          - id: "sender"
-            label: "Inspect the sender"
-            region: { x: 7, y: 19, width: 72, height: 10 }
-          - id: "urgent-text"
-            label: "Inspect the urgent wording"
-            region: { x: 7, y: 31, width: 85, height: 18 }
-      - id: "choose-response"
-        type: "single_choice"
-        prompt: "What should you do next?"
-        options:
-          - id: "click-link"
-            label: "Click the link to prevent account restriction"
-          - id: "verify-independently"
-            label: "Verify through the bank's official channel"
-          - id: "forward-message"
-            label: "Forward it to a colleague for confirmation"
-        response_required: true
-    next_scene_id: "mission-complete"
-  - id: "mission-complete"
-    type: "terminal"
-    title: "Investigation complete"
-    body: "Your choices have been recorded. Review the feedback to understand the warning signs."
+- id: triage-queue
+  type: challenge
+  title: Multi-Channel Inbox Defender
+  body: Five alerts hit your desk in 90 seconds—ranging from a fake CBN/NIP portal notice and a WhatsApp
+    payroll lure to genuine IT maintenance. Classify each fast and accurately.
+  next_scene_id: debrief
+  interactions:
+  - id: inbox-blitz
+    type: triage_blitz
+    prompt: Choose Approve / Safe, Verify Out-of-Band, or Block & Report for all 5 incoming alerts.
+    response_required: true
+    verdicts:
+    - id: safe
+      label: Approve / Safe
+      tone: safe
+    - id: verify
+      label: Verify Out-of-Band
+      tone: warn
+    - id: quarantine
+      label: Block & Report
+      tone: danger
+    cards:
+    - id: card-1
+      channel: Email
+      sender: notices@cbn-nip-clearance-ng.com
+      subject: 'MANDATORY: Re-verify Staff NIP Portal Token within 2 Hours'
+      snippet: Click here and sign in with your corporate Microsoft 365 credentials + hardware token code
+        to avoid branch suspension.
+      timestamp: 08:41
+    - id: card-2
+      channel: Email
+      sender: it-comms@yourbank.com (DKIM/SPF Pass)
+      subject: Scheduled Weekend Core Banking Maintenance (Sunday 02:00–04:00 WAT)
+      snippet: Informational notice only. No login or action required. Full schedule available on the
+        internal Confluence portal.
+      timestamp: 08:43
+    - id: card-3
+      channel: WhatsApp
+      sender: Known Vendor Rep (+234 803 ••• 4421)
+      subject: 'Updated Settlement Account for Invoice #INV-2026-884'
+      snippet: 'Hi! Our usual bank is having clearing delays today—please pay Invoice #884 into our sister
+        company''s new account instead.'
+      timestamp: 08:45
+    - id: card-4
+      channel: SMS
+      sender: HR-BONUS-NG
+      subject: 2026 Cost-of-Living Allowance Unlocked
+      snippet: Claim your ₦250,000 staff allowance before 5pm at https://staff-bonus-claim.xyz/login using
+        your payroll PIN.
+      timestamp: 08:47
+    - id: card-5
+      channel: Teams
+      sender: Finance Controller (Verified Internal)
+      subject: 'Quick review: Q4 OpEx slide deck'
+      snippet: Hey, I tagged you on our internal SharePoint Q4 OpEx workbook—please add your department
+        variance notes before Thursday's review.
+      timestamp: 08:49
+- id: debrief
+  type: terminal
+  title: Inbox Blitz Complete
+  body: Real defenders don't just block everything—they rapidly separate safe operational updates, ambiguous
+    requests needing a quick callback, and clear phishing lures that belong straight in Quarantine.

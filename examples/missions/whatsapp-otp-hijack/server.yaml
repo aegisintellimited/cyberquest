@@ -1,39 +1,21 @@
 mission_id: whatsapp-otp-hijack
-mission_version: 1.0.0
+mission_version: 2.0.0
 scoring:
-  max_raw_score: 100
+  max_raw_score: 90
   normalization: linear_to_100
   unanswered_policy: zero_for_interaction
 interactions:
-  spot-indicators:
-    response_type: hotspot_ids
+  chat-defence:
+    response_type: chat_choices
     scoring:
-      mode: hotspot_selection
-      points: 45
-      required_evidence_ids:
-      - otp-sms-request
-      - off-character-urgency
-      - missing-two-step-warning
-      partial_credit:
-        enabled: true
-        points_per_required_item: 15
+      mode: per_turn_best_reply
+      points_per_turn: 30
+      expected_replies:
+        turn-1: r-1-2
+        turn-2: r-2-1
+        turn-3: r-3-1
     feedback:
-      correct: Well spotted. You identified all three red flags in The 6-Digit WhatsApp
-        Code Trap.
-      partial: Good start — review all three highlighted evidence cards to make sure
-        you didn't miss a subtle warning sign.
-      incorrect: Inspect each of the three highlighted evidence cards closely — attackers
-        combine technical clues with urgency.
-  choose-safe-action:
-    response_type: option_id
-    scoring:
-      mode: single_correct
-      points: 55
-      correct_option_id: refuse-and-call
-    feedback:
-      correct: Correct. Sharing a 6-digit WhatsApp registration code transfers your
-        account immediately. Calling out of band exposes the compromised account,
-        and a Two-Step PIN blocks hijackers.
-      incorrect: Unsafe choice. Correct. Sharing a 6-digit WhatsApp registration code
-        transfers your account immediately. Calling out of band exposes the compromised
-        account, and a Two-Step PIN blocks hijackers.
+      all_correct: Clean save — you protected your 6-digit code and warned your colleague out-of-band!
+      partial: You hesitated on the code, but one response risked exposing your account or colleagues.
+      incorrect: Sharing that 6-digit code hands over your WhatsApp immediately so attackers can scam
+        your entire contact list.

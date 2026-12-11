@@ -18,7 +18,8 @@ from jsonschema import Draft202012Validator
 ROOT = Path(__file__).resolve().parent
 SCHEMA_PATH = ROOT / "schema" / "mission-package-0.1.schema.json"
 FORBIDDEN_PLAYER_KEYS = {
-    "correct_answer", "correct_option_id", "expected_placements", "scoring",
+    "correct_answer", "correct_option_id", "expected_placements", "expected_replies",
+    "expected_verdicts", "expected_order", "scoring",
     "score", "points", "private_feedback", "answer_key", "is_correct",
     "correct_answers", "server_rules", "branch_conditions"
 }
@@ -236,6 +237,47 @@ def expected_interaction_max(rule: dict[str, Any], interaction: dict[str, Any], 
             if target not in known:
                 fail(errors, f"interaction '{iid}': scoring references unknown hotspot '{target}'")
         return float(points)
+    if mode == "per_turn_best_reply":
+        per_turn = scoring.get("points_per_turn")
+        expected = scoring.get("expected_replies", {})
+        if not isinstance(per_turn, (int, float)) or per_turn < 0:
+            fail(errors, f"interaction '{iid}': points_per_turn must be non-negative")
+            return 0
+        turns = {t.get("id"): {r.get("id") for r in t.get("replies", []) if isinstance(r, dict)} for t in interaction.get("turns", []) if isinstance(t, dict)}
+        for tid, rid in expected.items():
+            if tid not in turns:
+                fail(errors, f"interaction '{iid}': expected_replies references unknown turn '{tid}'")
+            elif rid not in turns[tid]:
+                fail(errors, f"interaction '{iid}': expected_replies references unknown reply '{rid}' for turn '{tid}'")
+        if set(expected) != set(turns):
+            fail(errors, f"interaction '{iid}': every chat turn must have an expected reply")
+        return float(per_turn) * len(expected)
+    if mode == "per_card_verdict":
+        per_card = scoring.get("points_per_card")
+        expected = scoring.get("expected_verdicts", {})
+        if not isinstance(per_card, (int, float)) or per_card < 0:
+            fail(errors, f"interaction '{iid}': points_per_card must be non-negative")
+            return 0
+        card_ids = {c.get("id") for c in interaction.get("cards", []) if isinstance(c, dict)}
+        verdict_ids = {v.get("id") for v in interaction.get("verdicts", []) if isinstance(v, dict)}
+        for cid, vid in expected.items():
+            if cid not in card_ids:
+                fail(errors, f"interaction '{iid}': expected_verdicts references unknown card '{cid}'")
+            if vid not in verdict_ids:
+                fail(errors, f"interaction '{iid}': expected_verdicts references unknown verdict '{vid}'")
+        if set(expected) != card_ids:
+            fail(errors, f"interaction '{iid}': every triage card must have an expected verdict")
+        return float(per_card) * len(expected)
+    if mode == "sequence_exact_and_position":
+        per_step = scoring.get("points_per_step")
+        expected = scoring.get("expected_order", [])
+        if not isinstance(per_step, (int, float)) or per_step < 0:
+            fail(errors, f"interaction '{iid}': points_per_step must be non-negative")
+            return 0
+        step_ids = {s.get("id") for s in interaction.get("steps", []) if isinstance(s, dict)}
+        if set(expected) != step_ids or len(expected) != len(step_ids):
+            fail(errors, f"interaction '{iid}': expected_order must list every declared step ID exactly once")
+        return float(per_step) * len(expected)
     fail(errors, f"interaction '{iid}': unsupported or missing scoring mode '{mode}'")
     return 0
 
@@ -341,6 +383,9 @@ def validate_package(package_root: Path) -> list[str]:
                 "single_choice": "option_id",
                 "hotspot": "hotspot_ids",
                 "drag_and_drop": "item_zone_map",
+                "chat_confrontation": "chat_choices",
+                "triage_blitz": "card_verdicts",
+                "sequence_order": "ordered_step_ids",
             }.get(interaction_type)
             declared_response = rule.get("response_type")
             if expected_response and declared_response != expected_response:

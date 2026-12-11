@@ -3,8 +3,8 @@ id: regulator-48h-penalty-notice
 version: 1.0.0
 content_license: CC-BY-4.0
 title: The 48-Hour Regulator Penalty Scam
-description: Defend against high-fear emails impersonating central banks, tax authorities,
-  or data protection commissions.
+description: Defend against high-fear emails impersonating central banks, tax authorities, or data protection
+  commissions.
 estimated_minutes: 4
 learning_objectives:
 - Spot key indicators of the 48-hour regulator penalty scam
@@ -15,9 +15,9 @@ scenes:
 - id: investigate-evidence
   type: investigation
   title: The 48-Hour Regulator Penalty Scam
-  body: Finance and Compliance receive a stern 'Statutory Notice' claiming an unverified
-    Q4 tax/regulatory return will trigger license suspension in 48 hours unless you
-    sign into a filing link with your work email password.
+  body: Finance and Compliance receive a stern 'Statutory Notice' claiming an unverified Q4 tax/regulatory
+    return will trigger license suspension in 48 hours unless you sign into a filing link with your work
+    email password.
   asset_id: regulator-48h-penalty-notice-evidence
   interactions:
   - id: spot-indicators
@@ -59,11 +59,13 @@ scenes:
     - id: pay-surcharge-link
       label: Pay the stated filing fee through the email link
     - id: escalate-legal-official
-      label: Do not click or enter credentials; verify independently via your Legal/Compliance
-        desk directly on the official regulatory portal
+      label: Do not click or enter credentials; verify independently via your Legal/Compliance desk directly
+        on the official regulatory portal
   next_scene_id: mission-complete
 - id: mission-complete
   type: terminal
   title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce these defensive
+    habits.
+difficulty: standard
+category: Regulatory Impersonation

@@ -3,8 +3,8 @@ id: instant-rail-duplicate-trap
 version: 1.0.0
 content_license: CC-BY-4.0
 title: The Duplicate Settlement Pressure Trap
-description: Catch fraudsters claiming a legitimate instant transfer 'bounced' and
-  demanding a re-send to an alternate bank account.
+description: Catch fraudsters claiming a legitimate instant transfer 'bounced' and demanding a re-send
+  to an alternate bank account.
 estimated_minutes: 4
 learning_objectives:
 - Spot key indicators of the duplicate settlement pressure trap
@@ -15,9 +15,8 @@ scenes:
 - id: investigate-evidence
   type: investigation
   title: The Duplicate Settlement Pressure Trap
-  body: Hours after Finance pays a real supplier, an email claiming to be the supplier's
-    credit controller says the transfer bounced due to a bank glitch and asks you
-    to re-send immediately to a backup account.
+  body: Hours after Finance pays a real supplier, an email claiming to be the supplier's credit controller
+    says the transfer bounced due to a bank glitch and asks you to re-send immediately to a backup account.
   asset_id: instant-rail-duplicate-trap-evidence
   interactions:
   - id: spot-indicators
@@ -34,8 +33,7 @@ scenes:
         width: 90
         height: 19
     - id: no-bank-reversal
-      label: Corporate banking portal shows original NIP transfer settled with no
-        reversal
+      label: Corporate banking portal shows original NIP transfer settled with no reversal
       region:
         x: 5
         y: 43
@@ -58,13 +56,15 @@ scenes:
     - id: reply-asking-receipt
       label: Reply to the email asking for a screenshot of the bounce
     - id: check-bank-statement
-      label: Verify actual settlement/reversal directly in your bank portal and call
-        the vendor on their ERP number on file before initiating any second payment
+      label: Verify actual settlement/reversal directly in your bank portal and call the vendor on their
+        ERP number on file before initiating any second payment
     - id: pay-half-now
       label: Send half now until the original transfer returns
   next_scene_id: mission-complete
 - id: mission-complete
   type: terminal
   title: Mission Complete
-  body: Your choices have been recorded. Review the detailed feedback below to reinforce
-    these defensive habits.
+  body: Your choices have been recorded. Review the detailed feedback below to reinforce these defensive
+    habits.
+difficulty: standard
+category: Payment & Credit Alert Fraud
