@@ -58,10 +58,10 @@ export async function apiRequest<T>(
     });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
-      throw new ApiError('Request timed out while contacting the BaitQuest server.', 0);
+      throw new ApiError('Request timed out while contacting the CyberQuest server.', 0);
     }
     throw new ApiError(
-      err instanceof Error ? err.message : 'Network error contacting the BaitQuest server.',
+      err instanceof Error ? err.message : 'Network error contacting the CyberQuest server.',
       0
     );
   } finally {

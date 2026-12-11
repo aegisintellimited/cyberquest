@@ -2216,14 +2216,14 @@ function renderOidcResultPage({ success, error = null }) {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BaitQuest Sign-In</title>
+  <title>CyberQuest Sign-In</title>
   <meta http-equiv="refresh" content="1;url=${target}" />
 </head>
-<body style="font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:1.5rem">
-  <div style="max-width:420px;background:#1e293b;border:1px solid #334155;border-radius:12px;padding:1.5rem;text-align:center">
-    <h1 style="font-size:1.15rem;margin:0 0 0.5rem">${success ? 'Signed in to BaitQuest' : 'Sign-in could not be completed'}</h1>
-    <p style="color:#cbd5e1;font-size:0.9rem;margin:0 0 1rem">${success ? 'Redirecting you to your missions…' : safeError}</p>
-    <a href="${target}" style="color:#60a5fa;font-size:0.9rem">Continue to BaitQuest</a>
+<body style="font-family:'DM Sans',system-ui,sans-serif;background:#0B1220;color:#F8FAFC;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:1.5rem">
+  <div style="max-width:420px;background:#111C30;border:1px solid #24324B;border-top:4px solid #E8A33D;border-radius:14px;padding:1.75rem;text-align:center">
+    <h1 style="font-size:1.15rem;margin:0 0 0.5rem">${success ? 'Signed in to CyberQuest' : 'Sign-in could not be completed'}</h1>
+    <p style="color:#C9D3E3;font-size:0.9rem;margin:0 0 1rem">${success ? 'Redirecting you to your missions…' : safeError}</p>
+    <a href="${target}" style="color:#14B8A6;font-size:0.9rem;font-weight:600">Continue to CyberQuest</a>
   </div>
 </body>
 </html>`;
@@ -2585,7 +2585,7 @@ export function createPlayerRouter() {
 
           throw Object.assign(
             new Error(
-              'No active BaitQuest account is linked to this Google email yet. Open an invitation link from your administrator first.'
+              'No active CyberQuest account is linked to this Google email yet. Open an invitation link from your administrator first.'
             ),
             { statusCode: 403 }
           );

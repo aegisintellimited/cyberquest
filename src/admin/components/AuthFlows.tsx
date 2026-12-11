@@ -239,7 +239,7 @@ export const AuthFlows: React.FC<AuthFlowsProps> = ({
 
   function downloadRecoveryCodes() {
     const content = [
-      'BaitQuest Admin 2FA Recovery Codes',
+      'CyberQuest Admin 2FA Recovery Codes',
       `Account: ${pendingAdmin?.email || email}`,
       `Generated: ${new Date().toISOString()}`,
       '',
@@ -252,7 +252,7 @@ export const AuthFlows: React.FC<AuthFlowsProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'baitquest-admin-recovery-codes.txt';
+    a.download = 'cyberquest-admin-recovery-codes.txt';
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -277,11 +277,11 @@ export const AuthFlows: React.FC<AuthFlowsProps> = ({
         <div className="w-full max-w-lg mx-auto">
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-lg bg-blue-700 text-white flex items-center justify-center">
+              <div className="w-9 h-9 rounded-lg bg-[#0B1220] text-[#E8A33D] flex items-center justify-center">
                 <ShieldCheck className="w-5 h-5" />
               </div>
-              <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                BaitQuest Admin
+              <span className="text-lg font-bold tracking-tight text-[#0E6B73] dark:text-[#14B8A6]">
+                CyberQuest Admin
               </span>
             </div>
             <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
@@ -567,11 +567,11 @@ export const AuthFlows: React.FC<AuthFlowsProps> = ({
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col justify-center py-12 px-4 sm:px-6">
       <div className="w-full max-w-md mx-auto">
         <div className="flex items-center gap-2.5 mb-6">
-          <div className="w-9 h-9 rounded-lg bg-blue-700 text-white flex items-center justify-center">
+          <div className="w-9 h-9 rounded-lg bg-[#0B1220] text-[#E8A33D] flex items-center justify-center">
             <ShieldCheck className="w-5 h-5" />
           </div>
-          <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            BaitQuest Admin
+          <span className="text-lg font-bold tracking-tight text-[#0E6B73] dark:text-[#14B8A6]">
+            CyberQuest Admin
           </span>
         </div>
 

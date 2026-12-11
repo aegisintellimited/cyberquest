@@ -225,9 +225,10 @@ export function App() {
               setCompletedState(null);
               setTab('missions');
             }}
-            className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 text-lg font-bold tracking-tight text-[#0E6B73] dark:text-[#14B8A6] whitespace-nowrap shrink-0 cursor-pointer"
           >
-            BaitQuest
+            <span className="text-[#E8A33D]" aria-hidden="true">◆</span>
+            <span>CyberQuest</span>
           </button>
 
           {/* Zone 2: 4 clean single-line text navigation links */}
@@ -389,7 +390,7 @@ export function App() {
 
         {loadingInitial ? (
           <div className="py-20 text-center text-sm text-slate-500 dark:text-slate-400">
-            Loading BaitQuest...
+            Loading CyberQuest...
           </div>
         ) : activeAttempt ? (
           <GameplayView
@@ -464,7 +465,7 @@ export function App() {
           <span>
             {me?.organisation?.name
               ? `${me.organisation.name} · Security Awareness Training`
-              : 'BaitQuest Security & Privacy Awareness'}
+              : 'CyberQuest Security & Privacy Awareness · by BaitCheck'}
           </span>
           <a
             href="/admin/"

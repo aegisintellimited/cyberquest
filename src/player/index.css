@@ -1,64 +1,80 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme {
+  /* Sync CyberQuest Player surfaces with BaitCheck v2 */
+  --color-slate-50: #F6F8F8;
+  --color-slate-200: #D9E2E4;
+  --color-slate-900: #111C30;
+  --color-slate-950: #0B1220;
+}
+
 @layer base {
   :root {
-    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    --bq-accent: #059669;
-    --bq-accent-hover: #047857;
-    --bq-accent-soft: #ecfdf5;
-    --bq-accent-text: #065f46;
-    --bq-accent-border: #a7f3d0;
-    --bq-canvas: #f8fafc;
+    --font-body: 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-head: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    font-family: var(--font-body);
+    /* Default BaitCheck Tenant Teal Theme */
+    --bq-accent: #0E6B73;
+    --bq-accent-hover: #08484E;
+    --bq-accent-soft: #E3F2F3;
+    --bq-accent-text: #08484E;
+    --bq-accent-border: #B2DFE2;
+    --bq-canvas: #F6F8F8;
   }
 
   .dark {
-    --bq-accent: #10b981;
-    --bq-accent-hover: #059669;
-    --bq-accent-soft: rgba(16, 185, 129, 0.12);
-    --bq-accent-text: #6ee7b7;
-    --bq-accent-border: rgba(16, 185, 129, 0.3);
-    --bq-canvas: #0b1120;
+    /* BaitCheck Heimdall / Motion-Noir Dark Theme */
+    --bq-accent: #14B8A6;
+    --bq-accent-hover: #0E6B73;
+    --bq-accent-soft: rgba(20, 184, 166, 0.14);
+    --bq-accent-text: #5EEAD4;
+    --bq-accent-border: rgba(20, 184, 166, 0.34);
+    --bq-canvas: #0B1220;
   }
 
   :root[data-presentation="friendly"] {
-    --bq-accent: #0f766e;
-    --bq-accent-hover: #115e59;
-    --bq-accent-soft: #f0fdfa;
-    --bq-accent-text: #115e59;
-    --bq-accent-border: #99f6e4;
-    --bq-canvas: #f7f7f5;
+    --bq-accent: #0E6B73;
+    --bq-accent-hover: #08484E;
+    --bq-accent-soft: #E3F2F3;
+    --bq-accent-text: #08484E;
+    --bq-accent-border: #B2DFE2;
+    --bq-canvas: #F6F8F8;
   }
 
   .dark[data-presentation="friendly"] {
-    --bq-accent: #14b8a6;
-    --bq-accent-hover: #0d9488;
-    --bq-accent-soft: rgba(20, 184, 166, 0.12);
-    --bq-accent-text: #5eead4;
-    --bq-accent-border: rgba(20, 184, 166, 0.3);
-    --bq-canvas: #111316;
+    --bq-accent: #14B8A6;
+    --bq-accent-hover: #0E6B73;
+    --bq-accent-soft: rgba(20, 184, 166, 0.14);
+    --bq-accent-text: #5EEAD4;
+    --bq-accent-border: rgba(20, 184, 166, 0.34);
+    --bq-canvas: #0B1220;
   }
 
   :root[data-presentation="corporate"] {
-    --bq-accent: #1d4ed8;
-    --bq-accent-hover: #1e40af;
-    --bq-accent-soft: #eff6ff;
-    --bq-accent-text: #1e40af;
-    --bq-accent-border: #bfdbfe;
-    --bq-canvas: #ffffff;
+    --bq-accent: #0B1220;
+    --bq-accent-hover: #1B2A47;
+    --bq-accent-soft: #EEF2F7;
+    --bq-accent-text: #0B1220;
+    --bq-accent-border: #CBD5E1;
+    --bq-canvas: #F3F5F8;
   }
 
   .dark[data-presentation="corporate"] {
-    --bq-accent: #3b82f6;
-    --bq-accent-hover: #2563eb;
-    --bq-accent-soft: rgba(59, 130, 246, 0.14);
-    --bq-accent-text: #93c5fd;
-    --bq-accent-border: rgba(59, 130, 246, 0.32);
-    --bq-canvas: #0f172a;
+    --bq-accent: #E8A33D;
+    --bq-accent-hover: #D4912E;
+    --bq-accent-soft: rgba(232, 163, 61, 0.15);
+    --bq-accent-text: #FCD34D;
+    --bq-accent-border: rgba(232, 163, 61, 0.35);
+    --bq-canvas: #0B1220;
   }
 
   body {
     background-color: var(--bq-canvas);
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-head);
   }
 
   code, pre, .font-mono {

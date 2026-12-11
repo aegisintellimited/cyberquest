@@ -657,7 +657,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 Google OpenID Connect (Participant Sign-In)
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Allows invited employees to claim their BaitQuest roster account using Google Sign-In with verified email matching.
+                Allows invited employees to claim their CyberQuest roster account using Google Sign-In with verified email matching.
               </p>
             </div>
             <span

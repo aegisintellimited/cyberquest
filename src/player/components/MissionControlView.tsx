@@ -128,7 +128,7 @@ export function MissionControlView({
       <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-slate-200 dark:border-slate-800">
         <div className="max-w-2xl space-y-2">
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            {me?.organisation?.name || 'BaitQuest Training'}
+            {me?.organisation?.name || 'CyberQuest Training'}
             {greetingName ? ` · Welcome back, ${greetingName}` : ' · Interactive Security Training'}
           </p>
           <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-slate-50 [text-wrap:balance]">

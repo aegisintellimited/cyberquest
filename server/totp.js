@@ -124,7 +124,7 @@ export function generateTotpSecret() {
   return base32Encode(crypto.randomBytes(20));
 }
 
-export function buildOtpauthUri({ secret, email, issuer = 'BaitQuest' }) {
+export function buildOtpauthUri({ secret, email, issuer = 'CyberQuest' }) {
   const label = `${encodeURIComponent(issuer)}:${encodeURIComponent(email)}`;
   const params = new URLSearchParams({
     secret,

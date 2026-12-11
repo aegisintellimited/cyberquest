@@ -149,7 +149,7 @@ export function SignInModal({
               id="signin-dialog-title"
               className="text-lg font-semibold text-slate-900 dark:text-slate-100"
             >
-              {preview ? `Join ${preview.organisation_name}` : 'Sign in to BaitQuest'}
+              {preview ? `Join ${preview.organisation_name}` : 'Sign in to CyberQuest'}
             </h2>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
               {preview
