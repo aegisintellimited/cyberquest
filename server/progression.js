@@ -86,14 +86,15 @@ export function computeLevel(totalXp) {
   };
 }
 
-function awardXpIdempotent(db, { participantId, seasonId = null, eventKey, reason, xpDelta }) {
+async function awardXpIdempotent(db, { participantId, seasonId = null, eventKey, reason, xpDelta }) {
   if (!participantId || xpDelta <= 0) return null;
   const now = new Date().toISOString();
-  const res = db
+  const res = await db
     .prepare(
-      `INSERT OR IGNORE INTO xp_ledger (
+      `INSERT INTO xp_ledger (
         entry_id, participant_id, season_id, event_key, reason, xp_delta, rule_version, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, '1.0', ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, '1.0', ?)
+      ON CONFLICT (event_key) DO NOTHING`
     )
     .run(`xp_${crypto.randomUUID()}`, participantId, seasonId, eventKey, reason, xpDelta, now);
   if (res.changes > 0) {
@@ -102,21 +103,22 @@ function awardXpIdempotent(db, { participantId, seasonId = null, eventKey, reaso
   return null;
 }
 
-function awardBadgeIdempotent(db, { participantId, badgeId, seasonId = null, awardKey, xpBonus = 0 }) {
+async function awardBadgeIdempotent(db, { participantId, badgeId, seasonId = null, awardKey, xpBonus = 0 }) {
   if (!participantId) return null;
   const now = new Date().toISOString();
-  const res = db
+  const res = await db
     .prepare(
-      `INSERT OR IGNORE INTO player_badges (
+      `INSERT INTO player_badges (
         award_id, participant_id, badge_id, season_id, award_key, xp_awarded, awarded_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (award_key) DO NOTHING`
     )
     .run(`bdg_${crypto.randomUUID()}`, participantId, badgeId, seasonId, awardKey, xpBonus, now);
 
   if (res.changes > 0) {
     const def = BADGE_CATALOG.find((b) => b.id === badgeId);
     if (xpBonus > 0) {
-      awardXpIdempotent(db, {
+      await awardXpIdempotent(db, {
         participantId,
         seasonId,
         eventKey: `badge_xp:${awardKey}`,
@@ -133,7 +135,7 @@ function awardBadgeIdempotent(db, { participantId, badgeId, seasonId = null, awa
  * Evaluates and records idempotent XP + badge awards for an official attempt.
  * Practice attempts are strictly ignored (no XP farming, no official badges).
  */
-export function evaluateOfficialProgression(db, attemptRow) {
+export async function evaluateOfficialProgression(db, attemptRow) {
   if (!attemptRow || !attemptRow.participant_id || attemptRow.mode !== 'official') {
     return { xp_awarded: [], badges_unlocked: [] };
   }
@@ -146,16 +148,15 @@ export function evaluateOfficialProgression(db, attemptRow) {
   const timedOut = Boolean(attemptRow.timed_out);
 
   // 1. Participation XP (+10 once per official attempt once >= 1 genuine user submission exists)
-  const subCount = Number(
-    db
-      .prepare(
-        `SELECT COUNT(*) AS c FROM submissions
-         WHERE attempt_id = ? AND response_json NOT LIKE '%"timed_out":true%'`
-      )
-      .get(attemptRow.attempt_id)?.c || 0
-  );
+  const subCountRow = await db
+    .prepare(
+      `SELECT COUNT(*) AS c FROM submissions
+       WHERE attempt_id = ? AND response_json NOT LIKE '%"timed_out":true%'`
+    )
+    .get(attemptRow.attempt_id);
+  const subCount = Number(subCountRow?.c || 0);
   if (subCount >= 1) {
-    const pAward = awardXpIdempotent(db, {
+    const pAward = await awardXpIdempotent(db, {
       participantId,
       seasonId,
       eventKey: `official_participation:${attemptRow.attempt_id}`,
@@ -167,7 +168,7 @@ export function evaluateOfficialProgression(db, attemptRow) {
 
   // 2. Completion XP (+40 once per completed non-timed-out official attempt)
   if (attemptRow.status === 'completed' && !timedOut) {
-    const cAward = awardXpIdempotent(db, {
+    const cAward = await awardXpIdempotent(db, {
       participantId,
       seasonId,
       eventKey: `official_completion:${attemptRow.attempt_id}`,
@@ -178,7 +179,7 @@ export function evaluateOfficialProgression(db, attemptRow) {
   }
 
   // 3. Recompute official counts for badge eligibility
-  const participatedMissions = db
+  const participatedRow = await db
     .prepare(
       `SELECT COUNT(DISTINCT a.mission_id) AS c
        FROM attempts a
@@ -186,9 +187,10 @@ export function evaluateOfficialProgression(db, attemptRow) {
          AND a.mode = 'official'
          AND EXISTS (SELECT 1 FROM submissions s WHERE s.attempt_id = a.attempt_id)`
     )
-    .get(participantId)?.c || 0;
+    .get(participantId);
+  const participatedMissions = Number(participatedRow?.c || 0);
 
-  const completedRows = db
+  const completedRows = await db
     .prepare(
       `SELECT DISTINCT mission_id, normalized_score, season_id
        FROM attempts
@@ -199,8 +201,8 @@ export function evaluateOfficialProgression(db, attemptRow) {
   const lifetimeCompleted = completedRows.length;
   const seasonCompleted = completedRows.filter((r) => (r.season_id || 'season-default') === seasonId).length;
 
-  const tryBadge = (id, key, bonus = 0, scopedSeason = null) => {
-    const b = awardBadgeIdempotent(db, {
+  const tryBadge = async (id, key, bonus = 0, scopedSeason = null) => {
+    const b = await awardBadgeIdempotent(db, {
       participantId,
       badgeId: id,
       seasonId: scopedSeason,
@@ -211,47 +213,46 @@ export function evaluateOfficialProgression(db, attemptRow) {
   };
 
   if (lifetimeCompleted >= 1) {
-    tryBadge('first-steps', `first-steps:${participantId}`, 25);
+    await tryBadge('first-steps', `first-steps:${participantId}`, 25);
   }
   if (participatedMissions >= 4) {
-    tryBadge('consistent-defender', `consistent-defender:${participantId}:${seasonId}`, 0, seasonId);
+    await tryBadge('consistent-defender', `consistent-defender:${participantId}:${seasonId}`, 0, seasonId);
   }
   if (lifetimeCompleted >= 5) {
-    tryBadge('getting-into-the-groove', `getting-into-the-groove:${participantId}`, 50);
+    await tryBadge('getting-into-the-groove', `getting-into-the-groove:${participantId}`, 50);
   }
   if (seasonCompleted >= 10) {
-    tryBadge('baitquest-legend', `baitquest-legend:${participantId}:${seasonId}`, 100, seasonId);
+    await tryBadge('baitquest-legend', `baitquest-legend:${participantId}:${seasonId}`, 100, seasonId);
   }
   if (lifetimeCompleted >= 25) {
-    tryBadge('lifelong-learner', `lifelong-learner:${participantId}`, 0);
+    await tryBadge('lifelong-learner', `lifelong-learner:${participantId}`, 0);
   }
 
   const strongThreats = completedRows.filter(
     (r) => THREAT_MISSIONS.has(r.mission_id) && Number(r.normalized_score) >= 80
   ).length;
   if (strongThreats >= 2) {
-    tryBadge('threat-spotter', `threat-spotter:${participantId}`, 0);
+    await tryBadge('threat-spotter', `threat-spotter:${participantId}`, 0);
   }
 
   const strongPrivacy = completedRows.filter(
     (r) => PRIVACY_MISSIONS.has(r.mission_id) && Number(r.normalized_score) >= 80
   ).length;
   if (strongPrivacy >= 1) {
-    tryBadge('privacy-protector', `privacy-protector:${participantId}`, 0);
+    await tryBadge('privacy-protector', `privacy-protector:${participantId}`, 0);
   }
 
   return { xp_awarded: xpAwarded, badges_unlocked: badgesUnlocked };
 }
 
-export function getParticipantProgression(participantId) {
+export async function getParticipantProgression(participantId) {
   const db = getDb();
-  const totalXp = Number(
-    db
-      .prepare('SELECT COALESCE(SUM(xp_delta), 0) AS total FROM xp_ledger WHERE participant_id = ?')
-      .get(participantId)?.total || 0
-  );
+  const totalRow = await db
+    .prepare('SELECT COALESCE(SUM(xp_delta), 0) AS total FROM xp_ledger WHERE participant_id = ?')
+    .get(participantId);
+  const totalXp = Number(totalRow?.total || 0);
 
-  const earnedBadges = db
+  const earnedBadges = await db
     .prepare(
       `SELECT badge_id, season_id, xp_awarded, awarded_at
        FROM player_badges
@@ -260,7 +261,7 @@ export function getParticipantProgression(participantId) {
     )
     .all(participantId);
 
-  const recentXp = db
+  const recentXp = await db
     .prepare(
       `SELECT entry_id, reason, xp_delta, created_at
        FROM xp_ledger
@@ -294,15 +295,15 @@ export function getParticipantProgression(participantId) {
  * 3. Average normalized score across completed official attempts DESC
  * Ties share the exact same rank.
  */
-export function getAnnualLeaderboard({ organisationId = null, seasonId = null } = {}) {
+export async function getAnnualLeaderboard({ organisationId = null, seasonId = null } = {}) {
   const db = getDb();
   const orgClause = organisationId ? 'AND p.organisation_id = ?' : '';
-  const seasonFilter = seasonId ? 'AND COALESCE(a.season_id, \'season-default\') = ?' : '';
+  const seasonFilter = seasonId ? "AND COALESCE(a.season_id, 'season-default') = ?" : '';
   const params = [];
   if (seasonId) params.push(seasonId);
   if (organisationId) params.push(organisationId);
 
-  const rows = db
+  const rows = await db
     .prepare(
       `SELECT
         p.participant_id,
@@ -329,7 +330,7 @@ export function getAnnualLeaderboard({ organisationId = null, seasonId = null } 
       ORDER BY
         participation_count DESC,
         completion_count DESC,
-        COALESCE(avg_score, -1) DESC,
+        avg_score DESC NULLS LAST,
         display_name ASC`
     )
     .all(...params);
@@ -340,9 +341,10 @@ export function getAnnualLeaderboard({ organisationId = null, seasonId = null } 
   return rows.map((row, idx) => {
     const participation = Number(row.participation_count || 0);
     const completion = Number(row.completion_count || 0);
-    const avgScore = row.avg_score !== null && row.avg_score !== undefined
-      ? Math.round(Number(row.avg_score) * 10) / 10
-      : null;
+    const avgScore =
+      row.avg_score !== null && row.avg_score !== undefined
+        ? Math.round(Number(row.avg_score) * 10) / 10
+        : null;
 
     const tieKey = `${participation}|${completion}|${avgScore === null ? 'null' : avgScore}`;
     if (tieKey !== lastKey) {

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cookieParser from 'cookie-parser';
-import { getDb, initDatabase } from './server/db.js';
+import { closeDatabase, getDb, initDatabase, wrapAsyncRouter } from './server/db.js';
 import {
   checkMissionScheduleAvailability,
   expireAttemptIfDue,
@@ -51,10 +51,7 @@ const LINEAR_TOKEN_URL = 'https://api.linear.app/oauth/token';
 const LINEAR_GRAPHQL_URL = 'https://api.linear.app/graphql';
 const LINEAR_SCOPE = 'read';
 
-// Initialize SQLite database & run migrations 001..018 on startup
-initDatabase();
-
-const app = express();
+const app = wrapAsyncRouter(express());
 const PORT = process.env['PORT'] ? parseInt(process.env['PORT'], 10) : 3000;
 const HOST = '0.0.0.0';
 
@@ -131,14 +128,15 @@ async function queryLinearGraphQL(accessToken, query, variables = {}) {
 // ==========================================
 // 1. Health Endpoint (Docker / Caddy Ready)
 // ==========================================
-app.get('/health', (_req, res) => {
+app.get('/health', async (_req, res) => {
   try {
     const db = getDb();
-    const row = db.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get();
+    const row = await db.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get();
     const missions = listPublicMissions();
     res.json({
       status: 'ok',
       service: 'baitquest-runtime',
+      database: 'postgresql',
       migrations_applied: Number(row?.count || 0),
       missions_available: missions.length,
     });
@@ -166,11 +164,11 @@ app.use('/api/integrations/baitcheck', createBaitCheckRouter());
 // ==========================================
 // 5. Server-Authoritative Mission Engine API
 // ==========================================
-app.get('/api/missions', (req, res) => {
-  const resolvedPlayer = resolveParticipantFromRequest(req);
+app.get('/api/missions', async (req, res) => {
+  const resolvedPlayer = await resolveParticipantFromRequest(req);
   if (resolvedPlayer?.participant) {
     return res.json({
-      missions: listAssignedMissionsForParticipant(resolvedPlayer.participant.participant_id),
+      missions: await listAssignedMissionsForParticipant(resolvedPlayer.participant.participant_id),
       scoped_to_campaigns: true,
     });
   }
@@ -183,14 +181,14 @@ app.get('/api/missions', (req, res) => {
   });
 });
 
-app.post('/api/missions/:id/attempts', (req, res) => {
+app.post('/api/missions/:id/attempts', async (req, res) => {
   try {
-    const resolved = resolveParticipantFromRequest(req);
+    const resolved = await resolveParticipantFromRequest(req);
     const mode = req.body?.mode === 'practice' ? 'practice' : 'official';
     const campaignId = req.body?.campaign_id ? String(req.body.campaign_id) : null;
 
     // Never trust client-supplied participant_id; resolve strictly from server session.
-    const attempt = startOrResumeAttempt({
+    const attempt = await startOrResumeAttempt({
       missionId: req.params.id,
       participantId: resolved?.participant?.participant_id || null,
       mode,
@@ -208,10 +206,10 @@ app.post('/api/missions/:id/attempts', (req, res) => {
   }
 });
 
-app.get('/api/attempts/:attemptId', (req, res) => {
+app.get('/api/attempts/:attemptId', async (req, res) => {
   try {
-    const resolved = resolveParticipantFromRequest(req);
-    const attempt = getAttemptById(
+    const resolved = await resolveParticipantFromRequest(req);
+    const attempt = await getAttemptById(
       req.params.attemptId,
       resolved?.participant?.participant_id || null
     );
@@ -222,9 +220,9 @@ app.get('/api/attempts/:attemptId', (req, res) => {
   }
 });
 
-app.post('/api/attempts/:attemptId/interactions/:interactionId/responses', (req, res) => {
+app.post('/api/attempts/:attemptId/interactions/:interactionId/responses', async (req, res) => {
   try {
-    const resolved = resolveParticipantFromRequest(req);
+    const resolved = await resolveParticipantFromRequest(req);
     const idempotencyKey =
       req.headers['idempotency-key'] ||
       req.body?.idempotency_key ||
@@ -232,7 +230,7 @@ app.post('/api/attempts/:attemptId/interactions/:interactionId/responses', (req,
     const responsePayload =
       req.body?.response && typeof req.body.response === 'object' ? req.body.response : req.body;
 
-    const result = submitInteractionResponse({
+    const result = await submitInteractionResponse({
       attemptId: req.params.attemptId,
       interactionId: req.params.interactionId,
       responsePayload,
@@ -255,10 +253,10 @@ app.post('/api/attempts/:attemptId/interactions/:interactionId/responses', (req,
   }
 });
 
-app.post('/api/attempts/:attemptId/expire', (req, res) => {
+app.post('/api/attempts/:attemptId/expire', async (req, res) => {
   try {
-    const resolved = resolveParticipantFromRequest(req);
-    const result = expireAttemptIfDue(
+    const resolved = await resolveParticipantFromRequest(req);
+    const result = await expireAttemptIfDue(
       req.params.attemptId,
       resolved?.participant?.participant_id || null
     );
@@ -268,17 +266,17 @@ app.post('/api/attempts/:attemptId/expire', (req, res) => {
   }
 });
 
-app.get('/api/missions/:id/assets/:assetId', (req, res) => {
-  const resolvedAdmin = resolveAdminFromRequest(req);
+app.get('/api/missions/:id/assets/:assetId', async (req, res) => {
+  const resolvedAdmin = await resolveAdminFromRequest(req);
   if (!resolvedAdmin?.admin) {
-    const resolvedPlayer = resolveParticipantFromRequest(req);
+    const resolvedPlayer = await resolveParticipantFromRequest(req);
     if (!resolvedPlayer?.participant) {
       return res.status(401).json({ error: 'Authentication required to view mission assets.' });
     }
-    if (!isMissionAssignedToParticipant(getDb(), resolvedPlayer.participant.participant_id, req.params.id)) {
+    if (!(await isMissionAssignedToParticipant(getDb(), resolvedPlayer.participant.participant_id, req.params.id))) {
       return res.status(403).json({ error: 'This mission is not assigned to your active campaigns.' });
     }
-    const availability = checkMissionScheduleAvailability(
+    const availability = await checkMissionScheduleAvailability(
       getDb(),
       resolvedPlayer.participant.participant_id,
       req.params.id
@@ -287,13 +285,13 @@ app.get('/api/missions/:id/assets/:assetId', (req, res) => {
       return res.status(403).json({
         error: 'This scheduled challenge is not yet available.',
         code: 'MISSION_NOT_YET_AVAILABLE',
-        available_at: availability.next_available_at,
+        available_at: availability.available_at,
       });
     }
   }
 
   const attemptId = req.query.attempt_id ? String(req.query.attempt_id) : null;
-  const resolved = resolveMissionAssetPath(req.params.id, req.params.assetId, attemptId);
+  const resolved = await resolveMissionAssetPath(req.params.id, req.params.assetId, attemptId);
   if (!resolved) {
     return res.status(404).json({ error: 'Asset not found' });
   }
@@ -546,6 +544,35 @@ app.get('/', (req, res) => {
   res.redirect(`/player/${search}`);
 });
 
-app.listen(PORT, HOST, () => {
-  console.log(`BaitQuest server running on http://${HOST}:${PORT}`);
+// Global Express error handler so async DB errors return clean JSON instead of hanging/crashing
+app.use((err, _req, res, _next) => {
+  console.error('[Unhandled server error]', err);
+  if (res.headersSent) return;
+  res.status(err?.statusCode || 500).json({ error: err?.message || 'Internal server error' });
+});
+
+// Initialize PostgreSQL database & migrations before accepting traffic
+await initDatabase();
+
+const server = app.listen(PORT, HOST, () => {
+  console.log(`CyberQuest server running on http://${HOST}:${PORT} (PostgreSQL)`);
+});
+
+async function shutdown(signal) {
+  console.log(`Received ${signal}, shutting down CyberQuest server...`);
+  server.close(async () => {
+    try {
+      await closeDatabase();
+    } catch (err) {
+      console.error('Error closing PostgreSQL pool:', err.message);
+    }
+    process.exit(0);
+  });
+}
+
+process.on('SIGINT', () => {
+  void shutdown('SIGINT');
+});
+process.on('SIGTERM', () => {
+  void shutdown('SIGTERM');
 });

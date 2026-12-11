@@ -17,7 +17,9 @@ services:
       - BAITQUEST_ENV=${BAITQUEST_ENV:-production}
       - BAITQUEST_SESSION_SECRET=${BAITQUEST_SESSION_SECRET:?BAITQUEST_SESSION_SECRET must be set (min 32 random chars)}
       - BAITQUEST_OPERATOR_API_KEY=${BAITQUEST_OPERATOR_API_KEY:-}
-      - BAITQUEST_DB_PATH=${BAITQUEST_DB_PATH:-/app/runtime/data/baitquest.db}
+      - DATABASE_URL=${DATABASE_URL:?DATABASE_URL must be set (e.g. postgresql://user:pass@melbicom-postgres-1:5432/cyberquest)}
+      - PG_POOL_MAX=${PG_POOL_MAX:-20}
+      - DATABASE_SSL=${DATABASE_SSL:-false}
       - BAITQUEST_BACKUP_DIR=${BAITQUEST_BACKUP_DIR:-/app/runtime/data/backups}
       - BAITQUEST_MISSIONS_DIR=${BAITQUEST_MISSIONS_DIR:-/app/examples/missions}
       - BAITQUEST_LOG_LEVEL=${BAITQUEST_LOG_LEVEL:-info}
@@ -34,6 +36,7 @@ services:
       - "8000"
     networks:
       - baitquest-net
+      - postgres-net
     deploy:
       resources:
         limits:
@@ -47,15 +50,19 @@ services:
       interval: 10s
       timeout: 5s
       retries: 3
-      start_period: 5s
+      start_period: 10s
 
 # Public HTTPS ingress is served via the shared gateway on baitquest-net
-# (e.g. https://play.baitcheck.io/ -> runtime:8000). Never run `docker compose down -v`.
+# (e.g. https://play.baitcheck.io/ -> runtime:8000).
+# PostgreSQL connectivity uses the shared internal BaitCheck v2 network (melbicom_default).
 
 networks:
   baitquest-net:
     name: baitquest-net
     driver: bridge
+  postgres-net:
+    name: ${POSTGRES_DOCKER_NETWORK:-melbicom_default}
+    external: true
 
 volumes:
   baitquest-data:

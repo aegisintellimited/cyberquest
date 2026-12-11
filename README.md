@@ -44,13 +44,14 @@ done
 
 ## Technology & Deployment
 
-- **Runtime:** Node.js 22 (built-in `node:sqlite` in WAL mode) + Express
+- **Runtime:** Node.js 22 + Express + native async PostgreSQL 16 (`pg.Pool`)
 - **Frontends:** React + TypeScript + Vite + Tailwind CSS v4 (`/player/` and `/admin/`)
-- **Database Migrations:** Idempotent SQL migrations `runtime/migrations/001` through `020`
-- **Bridge Env Vars (`docker-compose.yml`):** `CYBERQUEST_INTERNAL_SECRET`, `BAITCHECK_WEBHOOK_SECRET`, `BAITCHECK_V2_URL=https://v2.baitcheck.io`
-- **Deployment Target:** Docker Compose behind Caddy at `https://play.baitcheck.io/`
+- **Database Migrations:** Idempotent PostgreSQL 16 schema migrations under `runtime/migrations-pg/` (advisory-locked on startup; append-only `PL/pgSQL` triggers on `audit_events`)
+- **Required Env Vars (`docker-compose.yml`):** `DATABASE_URL` (e.g. `postgresql://baitcheck_owner:<pw>@melbicom-postgres-1:5432/cyberquest`), `BAITQUEST_SESSION_SECRET`, `CYBERQUEST_INTERNAL_SECRET`, `BAITCHECK_WEBHOOK_SECRET`, `BAITCHECK_V2_URL=https://v2.baitcheck.io`
+- **Deployment Target:** Docker Compose behind Caddy at `https://play.baitcheck.io/`, sharing the private `melbicom_default` PostgreSQL network with BaitCheck v2
+- **Encrypted DR Backups:** Automatically dumped, `age`-encrypted (`cyberquest-pg-*.dump.age`), and replicated hourly to Hetzner + Backblaze B2 alongside BaitCheck v2 via `baitcheck-v2/infra/dr/backup.sh`
 
-**Data preservation:** Never run `docker compose down -v` for routine updates; doing so removes persistent SQLite volumes.
+**Data preservation:** Never drop the `cyberquest` database or run `docker compose down -v` on the PostgreSQL host during routine updates.
 
 ## Licence & Contributing
 

@@ -363,9 +363,9 @@ export function buildScheduleSlots({
  * Promotes any scheduled assignments whose scheduled_release_at <= now into 'released'
  * for active campaigns. Safe to call on reads/writes; idempotent.
  */
-export function reconcileDueAssignments(db, nowDate = new Date()) {
+export async function reconcileDueAssignments(db, nowDate = new Date()) {
   const nowIso = nowDate.toISOString();
-  const res = db
+  const res = await db
     .prepare(
       `UPDATE mission_assignments
        SET status = 'released', released_at = COALESCE(released_at, ?), updated_at = ?
@@ -384,7 +384,7 @@ export function reconcileDueAssignments(db, nowDate = new Date()) {
  * Strictly preserves all historical attempts, scores, completed assignments,
  * already-released assignments, XP, and badges.
  */
-export function recalculateFutureAssignmentsForCampaign(
+export async function recalculateFutureAssignmentsForCampaign(
   db,
   campaignId,
   { frequency, timeZone, nowDate = new Date() }
@@ -394,9 +394,9 @@ export function recalculateFutureAssignmentsForCampaign(
   const nowIso = nowDate.toISOString();
 
   // First release anything already due before re-bucketing future assignments
-  reconcileDueAssignments(db, nowDate);
+  await reconcileDueAssignments(db, nowDate);
 
-  const participants = db
+  const participants = await db
     .prepare(
       `SELECT DISTINCT participant_id
        FROM mission_assignments
@@ -410,7 +410,7 @@ export function recalculateFutureAssignmentsForCampaign(
     const pid = row.participant_id;
 
     // Collect period keys already occupied by released or completed assignments for this participant/campaign
-    const existingUsed = db
+    const existingUsed = await db
       .prepare(
         `SELECT period_key, released_at, scheduled_release_at
          FROM mission_assignments
@@ -437,7 +437,7 @@ export function recalculateFutureAssignmentsForCampaign(
       }
     }
 
-    const futureRows = db
+    const futureRows = await db
       .prepare(
         `SELECT assignment_id, position
          FROM mission_assignments
@@ -451,12 +451,14 @@ export function recalculateFutureAssignmentsForCampaign(
 
     // Clear period_key temporarily on rows being rescheduled so UNIQUE(campaign_id, participant_id, period_key)
     // cannot collide mid-update when shifting slots.
-    db.prepare(
-      `UPDATE mission_assignments
-       SET period_key = NULL
-       WHERE campaign_id = ? AND participant_id = ?
-         AND status = 'scheduled' AND attempt_id IS NULL`
-    ).run(campaignId, pid);
+    await db
+      .prepare(
+        `UPDATE mission_assignments
+         SET period_key = NULL
+         WHERE campaign_id = ? AND participant_id = ?
+           AND status = 'scheduled' AND attempt_id IS NULL`
+      )
+      .run(campaignId, pid);
 
     const slots = buildScheduleSlots({
       anchorDate: nowDate,
@@ -477,7 +479,7 @@ export function recalculateFutureAssignmentsForCampaign(
       const target = futureRows[i];
       const slot = slots[i];
       const releaseNow = slot.is_immediate;
-      updateStmt.run(
+      await updateStmt.run(
         releaseNow ? 'released' : 'scheduled',
         slot.scheduled_release_at,
         releaseNow ? nowIso : null,

@@ -6,17 +6,19 @@ COPY package.json tsconfig.json vite.config.ts admin.html player.html ./
 COPY src ./src
 RUN npm install --no-audit --no-fund && npm run build
 
-# Stage 2: Hardened Non-Root Runtime Container (Node 22 + Built-in SQLite WAL)
+# Stage 2: Hardened Non-Root Runtime Container (Node 22 + PostgreSQL 16 client)
 FROM node:22-slim
 
 ENV NODE_ENV=production \
     PORT=8000 \
     BAITQUEST_ENV=production \
-    BAITQUEST_DB_PATH=/app/runtime/data/baitquest.db \
     BAITQUEST_BACKUP_DIR=/app/runtime/data/backups \
     BAITQUEST_MISSIONS_DIR=/app/examples/missions
 
-RUN groupadd -g 10001 appgroup && \
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends postgresql-client && \
+    rm -rf /var/lib/apt/lists/* && \
+    groupadd -g 10001 appgroup && \
     useradd -u 10001 -g appgroup -s /bin/sh -d /app appuser
 
 WORKDIR /app
@@ -27,7 +29,7 @@ RUN npm install --omit=dev --no-audit --no-fund
 COPY --from=builder /build/dist ./dist
 COPY server.js ./
 COPY server ./server
-COPY runtime/migrations ./runtime/migrations
+COPY runtime/migrations-pg ./runtime/migrations-pg
 COPY runtime/player ./runtime/player
 COPY public ./public
 COPY tools/backup-sqlite.mjs ./tools/backup-sqlite.mjs
@@ -40,7 +42,7 @@ USER appuser:appgroup
 
 EXPOSE 8000
 
-HEALTHCHECK --interval=10s --timeout=5s --start-period=5s --retries=3 \
+HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:8000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
 CMD ["node", "server.js"]

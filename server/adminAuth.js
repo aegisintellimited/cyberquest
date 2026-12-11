@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import express from 'express';
-import { getDb, withTransaction } from './db.js';
+import { getDb, withTransaction, wrapAsyncRouter } from './db.js';
 import { recordAuditEvent } from './audit.js';
 import {
   buildOtpauthUri,
@@ -87,42 +87,39 @@ function validateEmail(email) {
   return clean;
 }
 
-function countActiveVerifiedAdmins(db) {
-  return Number(
-    db
-      .prepare(
-        "SELECT COUNT(*) AS c FROM admin_users WHERE status = 'active' AND totp_verified = 1"
-      )
-      .get()?.c || 0
-  );
+async function countActiveVerifiedAdmins(db) {
+  const row = await db
+    .prepare("SELECT COUNT(*) AS c FROM admin_users WHERE status = 'active' AND totp_verified = 1")
+    .get();
+  return Number(row?.c || 0);
 }
 
-function issueAdminSession(db, adminId, req) {
+async function issueAdminSession(db, adminId, req) {
   const rawToken = crypto.randomBytes(32).toString('base64url');
   const tokenHash = sha256Hex(rawToken);
   const now = new Date();
   const expiresAt = new Date(now.getTime() + SESSION_TTL_MS).toISOString();
   const sessionId = `adm_sess_${crypto.randomUUID()}`;
 
-  db.prepare(
-    `INSERT INTO admin_sessions (
-      session_id, admin_id, token_hash, mfa_verified, created_at, expires_at, last_seen_at, user_agent
-    ) VALUES (?, ?, ?, 1, ?, ?, ?, ?)`
-  ).run(
-    sessionId,
-    adminId,
-    tokenHash,
-    now.toISOString(),
-    expiresAt,
-    now.toISOString(),
-    String(req.headers['user-agent'] || '').slice(0, 255)
-  );
+  await db
+    .prepare(
+      `INSERT INTO admin_sessions (
+        session_id, admin_id, token_hash, mfa_verified, created_at, expires_at, last_seen_at, user_agent
+      ) VALUES (?, ?, ?, 1, ?, ?, ?, ?)`
+    )
+    .run(
+      sessionId,
+      adminId,
+      tokenHash,
+      now.toISOString(),
+      expiresAt,
+      now.toISOString(),
+      String(req.headers['user-agent'] || '').slice(0, 255)
+    );
 
-  db.prepare('UPDATE admin_users SET last_login_at = ?, updated_at = ? WHERE admin_id = ?').run(
-    now.toISOString(),
-    now.toISOString(),
-    adminId
-  );
+  await db
+    .prepare('UPDATE admin_users SET last_login_at = ?, updated_at = ? WHERE admin_id = ?')
+    .run(now.toISOString(), now.toISOString(), adminId);
 
   return { rawToken, sessionId, expiresAt };
 }
@@ -141,7 +138,7 @@ function sanitizeAdmin(row) {
   };
 }
 
-export function resolveAdminFromRequest(req) {
+export async function resolveAdminFromRequest(req) {
   const db = getDb();
   let rawToken = null;
   let viaCookie = false;
@@ -181,7 +178,7 @@ export function resolveAdminFromRequest(req) {
   if (!rawToken) return null;
 
   const tokenHash = sha256Hex(rawToken);
-  const row = db
+  const row = await db
     .prepare(
       `SELECT s.session_id, s.expires_at, s.revoked_at, s.mfa_verified,
               a.admin_id, a.email, a.full_name, a.role, a.status, a.totp_verified, a.created_at, a.last_login_at
@@ -195,10 +192,9 @@ export function resolveAdminFromRequest(req) {
   if (new Date(row.expires_at).getTime() <= Date.now()) return null;
   if (row.status !== 'active' || !row.totp_verified) return null;
 
-  db.prepare('UPDATE admin_sessions SET last_seen_at = ? WHERE session_id = ?').run(
-    new Date().toISOString(),
-    row.session_id
-  );
+  await db
+    .prepare('UPDATE admin_sessions SET last_seen_at = ? WHERE session_id = ?')
+    .run(new Date().toISOString(), row.session_id);
 
   return {
     type: 'admin_session',
@@ -208,27 +204,31 @@ export function resolveAdminFromRequest(req) {
   };
 }
 
-export function requireAdminAuth(req, res, next) {
-  const auth = resolveAdminFromRequest(req);
-  if (!auth) {
-    return res.status(401).json({ error: 'Admin authentication with 2FA required.' });
+export async function requireAdminAuth(req, res, next) {
+  try {
+    const auth = await resolveAdminFromRequest(req);
+    if (!auth) {
+      return res.status(401).json({ error: 'Admin authentication with 2FA required.' });
+    }
+    if (auth.viaCookie && !validateCsrfForCookieMutation(req)) {
+      return res.status(403).json({ error: 'CSRF validation failed.' });
+    }
+    req.adminAuth = auth;
+    return next();
+  } catch (err) {
+    return next(err);
   }
-  if (auth.viaCookie && !validateCsrfForCookieMutation(req)) {
-    return res.status(403).json({ error: 'CSRF validation failed.' });
-  }
-  req.adminAuth = auth;
-  return next();
 }
 
 export function createAdminAuthRouter() {
-  const router = express.Router();
+  const router = wrapAsyncRouter(express.Router());
 
   // 1. Check bootstrap & auth status
-  router.get('/auth/status', (req, res) => {
+  router.get('/auth/status', async (req, res) => {
     const db = getDb();
-    const activeAdmins = countActiveVerifiedAdmins(db);
-    const auth = resolveAdminFromRequest(req);
-    const org = db.prepare('SELECT organisation_id, name, timezone FROM organisations LIMIT 1').get();
+    const activeAdmins = await countActiveVerifiedAdmins(db);
+    const auth = await resolveAdminFromRequest(req);
+    const org = await db.prepare('SELECT organisation_id, name, timezone FROM organisations LIMIT 1').get();
     res.json({
       bootstrapped: activeAdmins > 0,
       admin_count: activeAdmins,
@@ -257,24 +257,26 @@ export function createAdminAuthRouter() {
       const passwordHash = hashPassword(password);
       const now = new Date().toISOString();
 
-      const adminId = withTransaction((db) => {
-        if (countActiveVerifiedAdmins(db) > 0) {
+      const adminId = await withTransaction(async (db) => {
+        if ((await countActiveVerifiedAdmins(db)) > 0) {
           throw Object.assign(new Error('Initial admin setup has already been completed.'), {
             statusCode: 403,
           });
         }
         // Clean up any abandoned unverified bootstrap records
-        db.prepare("DELETE FROM admin_users WHERE status = 'pending_2fa' AND totp_verified = 0").run();
+        await db.prepare("DELETE FROM admin_users WHERE status = 'pending_2fa' AND totp_verified = 0").run();
 
         const id = `adm_${crypto.randomUUID()}`;
-        db.prepare(
-          `INSERT INTO admin_users (
-            admin_id, email, full_name, password_hash, role, status,
-            totp_secret_enc, totp_verified, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, 'owner', 'pending_2fa', ?, 0, ?, ?)`
-        ).run(id, email, fullName, passwordHash, totpEnc, now, now);
+        await db
+          .prepare(
+            `INSERT INTO admin_users (
+              admin_id, email, full_name, password_hash, role, status,
+              totp_secret_enc, totp_verified, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, 'owner', 'pending_2fa', ?, 0, ?, ?)`
+          )
+          .run(id, email, fullName, passwordHash, totpEnc, now, now);
 
-        recordAuditEvent({
+        await recordAuditEvent({
           db,
           actorType: 'system',
           actorId: 'bootstrap',
@@ -310,7 +312,7 @@ export function createAdminAuthRouter() {
   });
 
   // 3. First-run Bootstrap Step 2: Verify TOTP, lock bootstrap, issue recovery codes + session
-  router.post('/bootstrap/verify', (req, res) => {
+  router.post('/bootstrap/verify', async (req, res) => {
     try {
       const setupToken = String(req.body?.setup_token || '');
       const totpCode = String(req.body?.totp_code || '');
@@ -324,14 +326,14 @@ export function createAdminAuthRouter() {
         return res.status(400).json({ error: 'Setup session expired. Please restart initial setup.' });
       }
 
-      const result = withTransaction((db) => {
-        if (countActiveVerifiedAdmins(db) > 0) {
+      const result = await withTransaction(async (db) => {
+        if ((await countActiveVerifiedAdmins(db)) > 0) {
           throw Object.assign(new Error('Initial admin setup has already been completed.'), {
             statusCode: 403,
           });
         }
 
-        const admin = db
+        const admin = await db
           .prepare('SELECT * FROM admin_users WHERE admin_id = ?')
           .get(challenge.adminId);
         if (!admin || admin.status !== 'pending_2fa') {
@@ -347,18 +349,20 @@ export function createAdminAuthRouter() {
         }
 
         const now = new Date().toISOString();
-        db.prepare(
-          `UPDATE admin_users
-           SET status = 'active', totp_verified = 1, totp_last_step = ?, updated_at = ?
-           WHERE admin_id = ?`
-        ).run(verification.step, now, admin.admin_id);
+        await db
+          .prepare(
+            `UPDATE admin_users
+             SET status = 'active', totp_verified = 1, totp_last_step = ?, updated_at = ?
+             WHERE admin_id = ?`
+          )
+          .run(verification.step, now, admin.admin_id);
 
         const recoveryCodes = generateRecoveryCodes(8);
         const insertRecovery = db.prepare(
           'INSERT INTO admin_recovery_codes (code_id, admin_id, code_hash, created_at) VALUES (?, ?, ?, ?)'
         );
         for (const code of recoveryCodes) {
-          insertRecovery.run(
+          await insertRecovery.run(
             `rc_${crypto.randomUUID()}`,
             admin.admin_id,
             sha256Hex(normalizeRecoveryCode(code)),
@@ -368,21 +372,23 @@ export function createAdminAuthRouter() {
 
         // Optional quick organisation creation during first-run wizard
         if (orgName) {
-          const existingOrg = db.prepare('SELECT organisation_id FROM organisations LIMIT 1').get();
+          const existingOrg = await db.prepare('SELECT organisation_id FROM organisations LIMIT 1').get();
           if (!existingOrg) {
-            db.prepare(
-              `INSERT INTO organisations (organisation_id, name, timezone, created_at, updated_at)
-               VALUES (?, ?, ?, ?, ?)`
-            ).run(`org_${crypto.randomUUID()}`, orgName, orgTimezone, now, now);
+            await db
+              .prepare(
+                `INSERT INTO organisations (organisation_id, name, timezone, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?)`
+              )
+              .run(`org_${crypto.randomUUID()}`, orgName, orgTimezone, now, now);
           }
         }
 
-        const session = issueAdminSession(db, admin.admin_id, req);
-        const updatedAdmin = db
+        const session = await issueAdminSession(db, admin.admin_id, req);
+        const updatedAdmin = await db
           .prepare('SELECT * FROM admin_users WHERE admin_id = ?')
           .get(admin.admin_id);
 
-        recordAuditEvent({
+        await recordAuditEvent({
           db,
           actorType: 'admin',
           actorId: admin.admin_id,
@@ -410,7 +416,7 @@ export function createAdminAuthRouter() {
   });
 
   // 4. Standard Login Step 1: Email + Password -> MFA Challenge
-  router.post('/auth/login', (req, res) => {
+  router.post('/auth/login', async (req, res) => {
     const email = validateEmail(req.body?.email);
     const password = String(req.body?.password || '');
     const clientIp = req.ip || 'unknown';
@@ -423,11 +429,11 @@ export function createAdminAuthRouter() {
     }
 
     const db = getDb();
-    const admin = db.prepare('SELECT * FROM admin_users WHERE email = ?').get(email);
+    const admin = await db.prepare('SELECT * FROM admin_users WHERE LOWER(email) = LOWER(?)').get(email);
     const valid = admin && admin.status === 'active' && admin.totp_verified && verifyPassword(password, admin.password_hash);
 
     if (!valid) {
-      recordAuditEvent({
+      await recordAuditEvent({
         db,
         actorType: 'anonymous',
         actorId: email,
@@ -453,7 +459,7 @@ export function createAdminAuthRouter() {
   });
 
   // 5. Standard Login Step 2: Verify 6-digit TOTP or Recovery Code
-  router.post('/auth/verify-2fa', (req, res) => {
+  router.post('/auth/verify-2fa', async (req, res) => {
     const mfaToken = String(req.body?.mfa_token || '');
     const code = String(req.body?.code || '').trim();
     const useRecovery = Boolean(req.body?.use_recovery_code);
@@ -471,8 +477,8 @@ export function createAdminAuthRouter() {
     }
 
     try {
-      const result = withTransaction((db) => {
-        const admin = db
+      const result = await withTransaction(async (db) => {
+        const admin = await db
           .prepare('SELECT * FROM admin_users WHERE admin_id = ?')
           .get(challenge.adminId);
         if (!admin || admin.status !== 'active' || !admin.totp_verified) {
@@ -485,13 +491,13 @@ export function createAdminAuthRouter() {
         if (useRecovery || code.includes('-') || code.length > 6) {
           method = 'recovery_code';
           const normalizedHash = sha256Hex(normalizeRecoveryCode(code));
-          const rc = db
+          const rc = await db
             .prepare(
               'SELECT code_id FROM admin_recovery_codes WHERE admin_id = ? AND code_hash = ? AND used_at IS NULL'
             )
             .get(admin.admin_id, normalizedHash);
           if (!rc) {
-            recordAuditEvent({
+            await recordAuditEvent({
               db,
               actorType: 'admin',
               actorId: admin.admin_id,
@@ -503,15 +509,14 @@ export function createAdminAuthRouter() {
               statusCode: 401,
             });
           }
-          db.prepare('UPDATE admin_recovery_codes SET used_at = ? WHERE code_id = ?').run(
-            now,
-            rc.code_id
-          );
+          await db
+            .prepare('UPDATE admin_recovery_codes SET used_at = ? WHERE code_id = ?')
+            .run(now, rc.code_id);
         } else {
           const secret = decryptSecret(admin.totp_secret_enc);
           const check = verifyTotpCode(secret, code, { lastUsedStep: admin.totp_last_step });
           if (!check.valid) {
-            recordAuditEvent({
+            await recordAuditEvent({
               db,
               actorType: 'admin',
               actorId: admin.admin_id,
@@ -523,23 +528,18 @@ export function createAdminAuthRouter() {
               statusCode: 401,
             });
           }
-          db.prepare('UPDATE admin_users SET totp_last_step = ?, updated_at = ? WHERE admin_id = ?').run(
-            check.step,
-            now,
-            admin.admin_id
-          );
+          await db
+            .prepare('UPDATE admin_users SET totp_last_step = ?, updated_at = ? WHERE admin_id = ?')
+            .run(check.step, now, admin.admin_id);
         }
 
-        const session = issueAdminSession(db, admin.admin_id, req);
-        const remainingRecovery = Number(
-          db
-            .prepare(
-              'SELECT COUNT(*) AS c FROM admin_recovery_codes WHERE admin_id = ? AND used_at IS NULL'
-            )
-            .get(admin.admin_id)?.c || 0
-        );
+        const session = await issueAdminSession(db, admin.admin_id, req);
+        const remainingRow = await db
+          .prepare('SELECT COUNT(*) AS c FROM admin_recovery_codes WHERE admin_id = ? AND used_at IS NULL')
+          .get(admin.admin_id);
+        const remainingRecovery = Number(remainingRow?.c || 0);
 
-        recordAuditEvent({
+        await recordAuditEvent({
           db,
           actorType: 'admin',
           actorId: admin.admin_id,
@@ -571,15 +571,14 @@ export function createAdminAuthRouter() {
   });
 
   // 6. Logout
-  router.post('/auth/logout', (req, res) => {
-    const auth = resolveAdminFromRequest(req);
+  router.post('/auth/logout', async (req, res) => {
+    const auth = await resolveAdminFromRequest(req);
     if (auth?.sessionId) {
       const db = getDb();
-      db.prepare('UPDATE admin_sessions SET revoked_at = ? WHERE session_id = ?').run(
-        new Date().toISOString(),
-        auth.sessionId
-      );
-      recordAuditEvent({
+      await db
+        .prepare('UPDATE admin_sessions SET revoked_at = ? WHERE session_id = ?')
+        .run(new Date().toISOString(), auth.sessionId);
+      await recordAuditEvent({
         db,
         actorType: 'admin',
         actorId: auth.admin.admin_id,
@@ -593,13 +592,11 @@ export function createAdminAuthRouter() {
   });
 
   // 7. List admins & pending invites (authenticated admins only)
-  router.get('/admins', requireAdminAuth, (req, res) => {
+  router.get('/admins', requireAdminAuth, async (req, res) => {
     const db = getDb();
-    const admins = db
-      .prepare('SELECT * FROM admin_users ORDER BY created_at ASC')
-      .all()
-      .map(sanitizeAdmin);
-    const invites = db
+    const adminRows = await db.prepare('SELECT * FROM admin_users ORDER BY created_at ASC').all();
+    const admins = adminRows.map(sanitizeAdmin);
+    const invites = await db
       .prepare(
         `SELECT invite_id, email, full_name, role, invited_by, expires_at, consumed_at, revoked_at, created_at
          FROM admin_invites
@@ -611,7 +608,7 @@ export function createAdminAuthRouter() {
   });
 
   // 8. Invite/create another admin (generates single-use expiring setup link)
-  router.post('/invites', requireAdminAuth, (req, res) => {
+  router.post('/invites', requireAdminAuth, async (req, res) => {
     const email = validateEmail(req.body?.email);
     const fullName = String(req.body?.full_name || '').trim();
     const role = req.body?.role === 'owner' ? 'owner' : 'admin';
@@ -622,8 +619,10 @@ export function createAdminAuthRouter() {
     }
 
     try {
-      const created = withTransaction((db) => {
-        const existing = db.prepare('SELECT admin_id, status FROM admin_users WHERE email = ?').get(email);
+      const created = await withTransaction(async (db) => {
+        const existing = await db
+          .prepare('SELECT admin_id, status FROM admin_users WHERE LOWER(email) = LOWER(?)')
+          .get(email);
         if (existing && existing.status !== 'pending_2fa') {
           throw Object.assign(new Error('An admin account with this email already exists.'), {
             statusCode: 409,
@@ -638,19 +637,23 @@ export function createAdminAuthRouter() {
         const invitedBy =
           req.adminAuth.type === 'admin_session' ? req.adminAuth.admin.admin_id : null;
 
-        db.prepare(
-          `UPDATE admin_invites
-           SET revoked_at = ?
-           WHERE email = ? AND consumed_at IS NULL AND revoked_at IS NULL`
-        ).run(now.toISOString(), email);
+        await db
+          .prepare(
+            `UPDATE admin_invites
+             SET revoked_at = ?
+             WHERE LOWER(email) = LOWER(?) AND consumed_at IS NULL AND revoked_at IS NULL`
+          )
+          .run(now.toISOString(), email);
 
-        db.prepare(
-          `INSERT INTO admin_invites (
-            invite_id, email, full_name, role, token_hash, invited_by, expires_at, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-        ).run(inviteId, email, fullName, role, tokenHash, invitedBy, expiresAt, now.toISOString());
+        await db
+          .prepare(
+            `INSERT INTO admin_invites (
+              invite_id, email, full_name, role, token_hash, invited_by, expires_at, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .run(inviteId, email, fullName, role, tokenHash, invitedBy, expiresAt, now.toISOString());
 
-        recordAuditEvent({
+        await recordAuditEvent({
           db,
           actorType: 'admin',
           actorId: req.adminAuth.admin.admin_id,
@@ -682,10 +685,10 @@ export function createAdminAuthRouter() {
   });
 
   // 9. Revoke pending admin invite
-  router.delete('/invites/:inviteId', requireAdminAuth, (req, res) => {
+  router.delete('/invites/:inviteId', requireAdminAuth, async (req, res) => {
     const db = getDb();
     const now = new Date().toISOString();
-    const result = db
+    const result = await db
       .prepare(
         'UPDATE admin_invites SET revoked_at = ? WHERE invite_id = ? AND consumed_at IS NULL AND revoked_at IS NULL'
       )
@@ -693,7 +696,7 @@ export function createAdminAuthRouter() {
     if (result.changes === 0) {
       return res.status(404).json({ error: 'Active invite not found.' });
     }
-    recordAuditEvent({
+    await recordAuditEvent({
       db,
       actorType: 'admin',
       actorId: req.adminAuth.admin.admin_id,
@@ -705,12 +708,14 @@ export function createAdminAuthRouter() {
   });
 
   // 10. Public preview of an admin invite token
-  router.get('/invites/preview', (req, res) => {
+  router.get('/invites/preview', async (req, res) => {
     const token = String(req.query?.token || '');
     if (!token) return res.status(400).json({ error: 'Invite token is required.' });
     const db = getDb();
-    const invite = db
-      .prepare('SELECT invite_id, email, full_name, role, expires_at, consumed_at, revoked_at FROM admin_invites WHERE token_hash = ?')
+    const invite = await db
+      .prepare(
+        'SELECT invite_id, email, full_name, role, expires_at, consumed_at, revoked_at FROM admin_invites WHERE token_hash = ?'
+      )
       .get(sha256Hex(token));
     if (!invite || invite.consumed_at || invite.revoked_at || new Date(invite.expires_at).getTime() <= Date.now()) {
       return res.status(404).json({ error: 'Invite link is invalid or has expired.' });
@@ -736,32 +741,36 @@ export function createAdminAuthRouter() {
       const totpEnc = encryptSecret(totpSecret);
       const passwordHash = hashPassword(password);
 
-      const { adminId, invite } = withTransaction((db) => {
-        const inv = db
+      const { adminId, invite } = await withTransaction(async (db) => {
+        const inv = await db
           .prepare('SELECT * FROM admin_invites WHERE token_hash = ?')
           .get(sha256Hex(token));
         if (!inv || inv.consumed_at || inv.revoked_at || new Date(inv.expires_at).getTime() <= Date.now()) {
           throw Object.assign(new Error('Invite link is invalid or has expired.'), { statusCode: 404 });
         }
 
-        const existing = db.prepare('SELECT * FROM admin_users WHERE email = ?').get(inv.email);
+        const existing = await db
+          .prepare('SELECT * FROM admin_users WHERE LOWER(email) = LOWER(?)')
+          .get(inv.email);
         if (existing && existing.status !== 'pending_2fa') {
           throw Object.assign(new Error('An admin account with this email already exists.'), {
             statusCode: 409,
           });
         }
         if (existing) {
-          db.prepare('DELETE FROM admin_users WHERE admin_id = ?').run(existing.admin_id);
+          await db.prepare('DELETE FROM admin_users WHERE admin_id = ?').run(existing.admin_id);
         }
 
         const now = new Date().toISOString();
         const id = `adm_${crypto.randomUUID()}`;
-        db.prepare(
-          `INSERT INTO admin_users (
-            admin_id, email, full_name, password_hash, role, status,
-            totp_secret_enc, totp_verified, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, 'pending_2fa', ?, 0, ?, ?)`
-        ).run(id, inv.email, inv.full_name, passwordHash, inv.role, totpEnc, now, now);
+        await db
+          .prepare(
+            `INSERT INTO admin_users (
+              admin_id, email, full_name, password_hash, role, status,
+              totp_secret_enc, totp_verified, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, 'pending_2fa', ?, 0, ?, ?)`
+          )
+          .run(id, inv.email, inv.full_name, passwordHash, inv.role, totpEnc, now, now);
 
         return { adminId: id, invite: inv };
       });
@@ -791,7 +800,7 @@ export function createAdminAuthRouter() {
   });
 
   // 12. Accept Admin Invite Step 2: Verify TOTP -> consume invite atomically & activate admin
-  router.post('/invites/accept/verify', (req, res) => {
+  router.post('/invites/accept/verify', async (req, res) => {
     const setupToken = String(req.body?.setup_token || '');
     const totpCode = String(req.body?.totp_code || '');
     const challengeKey = sha256Hex(setupToken);
@@ -803,15 +812,17 @@ export function createAdminAuthRouter() {
     }
 
     try {
-      const result = withTransaction((db) => {
-        const inv = db
+      const result = await withTransaction(async (db) => {
+        const inv = await db
           .prepare('SELECT * FROM admin_invites WHERE invite_id = ?')
           .get(challenge.inviteId);
         if (!inv || inv.consumed_at || inv.revoked_at || new Date(inv.expires_at).getTime() <= Date.now()) {
           throw Object.assign(new Error('Invite is no longer valid.'), { statusCode: 409 });
         }
 
-        const admin = db.prepare('SELECT * FROM admin_users WHERE admin_id = ?').get(challenge.adminId);
+        const admin = await db
+          .prepare('SELECT * FROM admin_users WHERE admin_id = ?')
+          .get(challenge.adminId);
         if (!admin || admin.status !== 'pending_2fa') {
           throw Object.assign(new Error('Pending admin record not found.'), { statusCode: 404 });
         }
@@ -823,23 +834,24 @@ export function createAdminAuthRouter() {
         }
 
         const now = new Date().toISOString();
-        db.prepare(
-          `UPDATE admin_users
-           SET status = 'active', totp_verified = 1, totp_last_step = ?, updated_at = ?
-           WHERE admin_id = ?`
-        ).run(check.step, now, admin.admin_id);
+        await db
+          .prepare(
+            `UPDATE admin_users
+             SET status = 'active', totp_verified = 1, totp_last_step = ?, updated_at = ?
+             WHERE admin_id = ?`
+          )
+          .run(check.step, now, admin.admin_id);
 
-        db.prepare('UPDATE admin_invites SET consumed_at = ? WHERE invite_id = ?').run(
-          now,
-          inv.invite_id
-        );
+        await db
+          .prepare('UPDATE admin_invites SET consumed_at = ? WHERE invite_id = ?')
+          .run(now, inv.invite_id);
 
         const recoveryCodes = generateRecoveryCodes(8);
         const insertRecovery = db.prepare(
           'INSERT INTO admin_recovery_codes (code_id, admin_id, code_hash, created_at) VALUES (?, ?, ?, ?)'
         );
         for (const code of recoveryCodes) {
-          insertRecovery.run(
+          await insertRecovery.run(
             `rc_${crypto.randomUUID()}`,
             admin.admin_id,
             sha256Hex(normalizeRecoveryCode(code)),
@@ -847,12 +859,12 @@ export function createAdminAuthRouter() {
           );
         }
 
-        const session = issueAdminSession(db, admin.admin_id, req);
-        const updatedAdmin = db
+        const session = await issueAdminSession(db, admin.admin_id, req);
+        const updatedAdmin = await db
           .prepare('SELECT * FROM admin_users WHERE admin_id = ?')
           .get(admin.admin_id);
 
-        recordAuditEvent({
+        await recordAuditEvent({
           db,
           actorType: 'admin',
           actorId: admin.admin_id,
@@ -880,7 +892,7 @@ export function createAdminAuthRouter() {
   });
 
   // 13. Update admin status (with last-active-admin lockout guard)
-  router.patch('/admins/:adminId', requireAdminAuth, (req, res) => {
+  router.patch('/admins/:adminId', requireAdminAuth, async (req, res) => {
     const targetId = req.params.adminId;
     const status = req.body?.status;
     if (!['active', 'disabled'].includes(status)) {
@@ -888,8 +900,8 @@ export function createAdminAuthRouter() {
     }
 
     try {
-      const updated = withTransaction((db) => {
-        const target = db.prepare('SELECT * FROM admin_users WHERE admin_id = ?').get(targetId);
+      const updated = await withTransaction(async (db) => {
+        const target = await db.prepare('SELECT * FROM admin_users WHERE admin_id = ?').get(targetId);
         if (!target) {
           throw Object.assign(new Error('Admin not found.'), { statusCode: 404 });
         }
@@ -900,27 +912,24 @@ export function createAdminAuthRouter() {
               { statusCode: 409 }
             );
           }
-          if (target.status === 'active' && countActiveVerifiedAdmins(db) <= 1) {
+          if (target.status === 'active' && (await countActiveVerifiedAdmins(db)) <= 1) {
             throw Object.assign(
               new Error('Cannot disable the last active administrator.'),
               { statusCode: 409 }
             );
           }
           // Revoke active sessions immediately
-          db.prepare('UPDATE admin_sessions SET revoked_at = ? WHERE admin_id = ? AND revoked_at IS NULL').run(
-            new Date().toISOString(),
-            targetId
-          );
+          await db
+            .prepare('UPDATE admin_sessions SET revoked_at = ? WHERE admin_id = ? AND revoked_at IS NULL')
+            .run(new Date().toISOString(), targetId);
         }
 
         const now = new Date().toISOString();
-        db.prepare('UPDATE admin_users SET status = ?, updated_at = ? WHERE admin_id = ?').run(
-          status,
-          now,
-          targetId
-        );
+        await db
+          .prepare('UPDATE admin_users SET status = ?, updated_at = ? WHERE admin_id = ?')
+          .run(status, now, targetId);
 
-        recordAuditEvent({
+        await recordAuditEvent({
           db,
           actorType: 'admin',
           actorId: req.adminAuth.admin.admin_id,
@@ -930,7 +939,7 @@ export function createAdminAuthRouter() {
           metadata: { email: target.email },
         });
 
-        return sanitizeAdmin(db.prepare('SELECT * FROM admin_users WHERE admin_id = ?').get(targetId));
+        return sanitizeAdmin(await db.prepare('SELECT * FROM admin_users WHERE admin_id = ?').get(targetId));
       });
 
       return res.json({ admin: updated });
@@ -940,15 +949,15 @@ export function createAdminAuthRouter() {
   });
 
   // 14. Permanently delete an administrator account (with self-delete & last-active-admin guards)
-  router.delete('/admins/:adminId', requireAdminAuth, (req, res) => {
+  router.delete('/admins/:adminId', requireAdminAuth, async (req, res) => {
     const targetId = String(req.params.adminId || '').trim();
     if (!targetId) {
       return res.status(400).json({ error: 'Administrator ID is required.' });
     }
 
     try {
-      const deleted = withTransaction((db) => {
-        const target = db.prepare('SELECT * FROM admin_users WHERE admin_id = ?').get(targetId);
+      const deleted = await withTransaction(async (db) => {
+        const target = await db.prepare('SELECT * FROM admin_users WHERE admin_id = ?').get(targetId);
         if (!target) {
           throw Object.assign(new Error('Admin not found.'), { statusCode: 404 });
         }
@@ -958,7 +967,11 @@ export function createAdminAuthRouter() {
             { statusCode: 409 }
           );
         }
-        if (target.status === 'active' && Number(target.totp_verified) === 1 && countActiveVerifiedAdmins(db) <= 1) {
+        if (
+          target.status === 'active' &&
+          Number(target.totp_verified) === 1 &&
+          (await countActiveVerifiedAdmins(db)) <= 1
+        ) {
           throw Object.assign(
             new Error('Cannot delete the last active administrator.'),
             { statusCode: 409 }
@@ -966,12 +979,12 @@ export function createAdminAuthRouter() {
         }
 
         // Preserve invite history while clearing FK reference, then remove sessions, recovery codes, and admin row
-        db.prepare('UPDATE admin_invites SET invited_by = NULL WHERE invited_by = ?').run(targetId);
-        db.prepare('DELETE FROM admin_sessions WHERE admin_id = ?').run(targetId);
-        db.prepare('DELETE FROM admin_recovery_codes WHERE admin_id = ?').run(targetId);
-        db.prepare('DELETE FROM admin_users WHERE admin_id = ?').run(targetId);
+        await db.prepare('UPDATE admin_invites SET invited_by = NULL WHERE invited_by = ?').run(targetId);
+        await db.prepare('DELETE FROM admin_sessions WHERE admin_id = ?').run(targetId);
+        await db.prepare('DELETE FROM admin_recovery_codes WHERE admin_id = ?').run(targetId);
+        await db.prepare('DELETE FROM admin_users WHERE admin_id = ?').run(targetId);
 
-        recordAuditEvent({
+        await recordAuditEvent({
           db,
           actorType: 'admin',
           actorId: req.adminAuth.admin.admin_id,

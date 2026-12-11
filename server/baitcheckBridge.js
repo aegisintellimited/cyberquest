@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import express from 'express';
-import { getDb, withTransaction } from './db.js';
+import { getDb, withTransaction, wrapAsyncRouter } from './db.js';
 import { getMissionPackage, listPublicMissions } from './missionEngine.js';
 import { getAnnualLeaderboard } from './progression.js';
 import {
@@ -84,34 +84,35 @@ function normalizeSlug(raw) {
     .replace(/[^a-z0-9_-]/g, '');
 }
 
-function ensureOrganisation(db, tenantSlug, orgName = null) {
+async function ensureOrganisation(db, tenantSlug, orgName = null) {
   const now = new Date().toISOString();
   const displayName = String(orgName || '').trim() || tenantSlug;
-  const existing = db
+  const existing = await db
     .prepare('SELECT * FROM organisations WHERE organisation_id = ?')
     .get(tenantSlug);
   if (!existing) {
-    db.prepare(
-      `INSERT INTO organisations (
-         organisation_id, name, timezone, challenge_frequency, schedule_config_json,
-         schedule_updated_at, created_at, updated_at
-       ) VALUES (?, ?, 'Africa/Lagos', 'weekly', ?, ?, ?, ?)`
-    ).run(
-      tenantSlug,
-      displayName,
-      JSON.stringify(sanitizeScheduleConfig({})),
-      now,
-      now,
-      now
-    );
+    await db
+      .prepare(
+        `INSERT INTO organisations (
+           organisation_id, name, timezone, challenge_frequency, schedule_config_json,
+           schedule_updated_at, created_at, updated_at
+         ) VALUES (?, ?, 'Africa/Lagos', 'weekly', ?, ?, ?, ?)
+         ON CONFLICT (organisation_id) DO NOTHING`
+      )
+      .run(
+        tenantSlug,
+        displayName,
+        JSON.stringify(sanitizeScheduleConfig({})),
+        now,
+        now,
+        now
+      );
     return db.prepare('SELECT * FROM organisations WHERE organisation_id = ?').get(tenantSlug);
   }
   if (orgName && String(orgName).trim() && existing.name === tenantSlug && existing.name !== displayName) {
-    db.prepare('UPDATE organisations SET name = ?, updated_at = ? WHERE organisation_id = ?').run(
-      displayName,
-      now,
-      tenantSlug
-    );
+    await db
+      .prepare('UPDATE organisations SET name = ?, updated_at = ? WHERE organisation_id = ?')
+      .run(displayName, now, tenantSlug);
     return db.prepare('SELECT * FROM organisations WHERE organisation_id = ?').get(tenantSlug);
   }
   return existing;
@@ -134,9 +135,9 @@ function getPublicPlayerBaseUrl(req, explicitBaseUrl = null) {
   return `https://${host}`;
 }
 
-function createAssignmentsForCampaignLaunch(tx, campaign, orgRow, nowDate) {
+async function createAssignmentsForCampaignLaunch(tx, campaign, orgRow, nowDate) {
   const nowIso = nowDate.toISOString();
-  const missions = tx
+  const missions = await tx
     .prepare('SELECT * FROM campaign_missions WHERE campaign_id = ? ORDER BY position ASC')
     .all(campaign.campaign_id);
   if (missions.length === 0) {
@@ -145,7 +146,7 @@ function createAssignmentsForCampaignLaunch(tx, campaign, orgRow, nowDate) {
     });
   }
 
-  let participants = tx
+  let participants = await tx
     .prepare(
       `SELECT p.participant_id, p.department, p.business_unit
        FROM campaign_participants cp
@@ -155,16 +156,16 @@ function createAssignmentsForCampaignLaunch(tx, campaign, orgRow, nowDate) {
     .all(campaign.campaign_id);
 
   if (participants.length === 0) {
-    const activeOrgParticipants = tx
+    const activeOrgParticipants = await tx
       .prepare(
         "SELECT participant_id, department, business_unit FROM participants WHERE organisation_id = ? AND status = 'active'"
       )
       .all(campaign.organisation_id);
     const enrollStmt = tx.prepare(
-      'INSERT OR IGNORE INTO campaign_participants (cp_id, campaign_id, participant_id, added_at) VALUES (?, ?, ?, ?)'
+      'INSERT INTO campaign_participants (cp_id, campaign_id, participant_id, added_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING'
     );
     for (const p of activeOrgParticipants) {
-      enrollStmt.run(`cp_${crypto.randomUUID()}`, campaign.campaign_id, p.participant_id, nowIso);
+      await enrollStmt.run(`cp_${crypto.randomUUID()}`, campaign.campaign_id, p.participant_id, nowIso);
     }
     participants = activeOrgParticipants;
   }
@@ -173,11 +174,12 @@ function createAssignmentsForCampaignLaunch(tx, campaign, orgRow, nowDate) {
   const tz = normalizeTimeZone(campaign.timezone || orgRow?.timezone, 'UTC');
 
   const insertAssign = tx.prepare(
-    `INSERT OR IGNORE INTO mission_assignments (
+    `INSERT INTO mission_assignments (
       assignment_id, campaign_id, participant_id, mission_id, mission_version, position,
       status, scheduled_release_at, released_at, due_at, period_key,
       participant_dept_snapshot, participant_bu_snapshot, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT DO NOTHING`
   );
 
   for (const p of participants) {
@@ -192,7 +194,7 @@ function createAssignmentsForCampaignLaunch(tx, campaign, orgRow, nowDate) {
     for (let idx = 0; idx < missions.length; idx += 1) {
       const m = missions[idx];
       const slot = slots[idx];
-      insertAssign.run(
+      await insertAssign.run(
         `asgn_${crypto.randomUUID()}`,
         campaign.campaign_id,
         p.participant_id,
@@ -215,10 +217,10 @@ function createAssignmentsForCampaignLaunch(tx, campaign, orgRow, nowDate) {
 }
 
 export function createBaitCheckRouter() {
-  const router = express.Router();
+  const router = wrapAsyncRouter(express.Router());
 
   // 1. Roster Sync (backward-compatible + org_name support)
-  router.post('/roster', (req, res) => {
+  router.post('/roster', async (req, res) => {
     const body = req.body || {};
     const tenantSlug = normalizeSlug(body.tenant_slug);
     if (!tenantSlug) {
@@ -230,19 +232,16 @@ export function createBaitCheckRouter() {
 
     const orgName = String(body.org_name || '').trim() || tenantSlug;
     const staffList = Array.isArray(body.staff) ? body.staff : [];
-    const db = getDb();
     const now = new Date().toISOString();
 
     try {
       let upserted = 0;
-      withTransaction((tx) => {
-        ensureOrganisation(tx, tenantSlug, orgName);
+      await withTransaction(async (tx) => {
+        await ensureOrganisation(tx, tenantSlug, orgName);
         if (orgName && orgName !== tenantSlug) {
-          tx.prepare('UPDATE organisations SET name = ?, updated_at = ? WHERE organisation_id = ?').run(
-            orgName,
-            now,
-            tenantSlug
-          );
+          await tx
+            .prepare('UPDATE organisations SET name = ?, updated_at = ? WHERE organisation_id = ?')
+            .run(orgName, now, tenantSlug);
         }
 
         const upsertStmt = tx.prepare(
@@ -252,12 +251,12 @@ export function createBaitCheckRouter() {
            )
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(organisation_id, external_id) DO UPDATE SET
-             display_alias = excluded.display_alias,
-             department = excluded.department,
-             status = excluded.status,
-             email = excluded.email,
-             full_name = excluded.full_name,
-             updated_at = excluded.updated_at`
+             display_alias = EXCLUDED.display_alias,
+             department = EXCLUDED.department,
+             status = EXCLUDED.status,
+             email = EXCLUDED.email,
+             full_name = EXCLUDED.full_name,
+             updated_at = EXCLUDED.updated_at`
         );
 
         for (const s of staffList) {
@@ -267,7 +266,7 @@ export function createBaitCheckRouter() {
           const alias = fullName || s.username || email.split('@')[0];
           const dept = String(s.department || 'General').trim();
           const status = s.is_active === false ? 'inactive' : 'active';
-          upsertStmt.run(
+          await upsertStmt.run(
             `bc-${crypto.randomUUID()}`,
             tenantSlug,
             email,
@@ -289,7 +288,7 @@ export function createBaitCheckRouter() {
   });
 
   // 2. Full Tenant Workspace State (strictly isolated to :slug)
-  router.get('/tenants/:slug/state', (req, res) => {
+  router.get('/tenants/:slug/state', async (req, res) => {
     const tenantSlug = normalizeSlug(req.params.slug);
     if (!tenantSlug) return res.status(400).json({ error: 'Invalid tenant slug' });
     if (!verifyRequestAuth(req, tenantSlug)) {
@@ -298,18 +297,18 @@ export function createBaitCheckRouter() {
 
     const db = getDb();
     const orgNameHint = typeof req.query.org_name === 'string' ? req.query.org_name.trim() : null;
-    const org = ensureOrganisation(db, tenantSlug, orgNameHint);
+    const org = await ensureOrganisation(db, tenantSlug, orgNameHint);
     const nowDate = new Date();
     const orgFreq = normalizeFrequency(org.challenge_frequency, 'weekly');
     const orgTz = normalizeTimeZone(org.timezone, 'Africa/Lagos');
 
-    const participants = db
+    const rawParticipants = await db
       .prepare(
         `SELECT p.participant_id, p.external_id, p.full_name, p.display_alias, p.email,
                 p.department, p.status, p.created_at, p.updated_at,
                 EXISTS(SELECT 1 FROM participant_identities pi WHERE pi.participant_id = p.participant_id) AS claimed,
                 (SELECT COUNT(*) FROM attempts a WHERE a.participant_id = p.participant_id AND a.status = 'completed') AS completed_missions,
-                (SELECT ROUND(AVG(a.normalized_score), 1) FROM attempts a WHERE a.participant_id = p.participant_id AND a.status = 'completed') AS avg_score,
+                (SELECT ROUND(AVG(a.normalized_score)::numeric, 1) FROM attempts a WHERE a.participant_id = p.participant_id AND a.status = 'completed') AS avg_score,
                 (SELECT i.expires_at FROM participant_invitations i
                  WHERE i.participant_id = p.participant_id AND i.consumed_at IS NULL AND i.revoked_at IS NULL
                  ORDER BY i.created_at DESC LIMIT 1) AS active_invite_expires_at
@@ -317,15 +316,16 @@ export function createBaitCheckRouter() {
          WHERE p.organisation_id = ?
          ORDER BY p.full_name ASC, p.email ASC`
       )
-      .all(tenantSlug)
-      .map((p) => ({
-        ...p,
-        claimed: Boolean(p.claimed),
-        completed_missions: Number(p.completed_missions || 0),
-        avg_score: p.avg_score !== null && p.avg_score !== undefined ? Number(p.avg_score) : null,
-      }));
+      .all(tenantSlug);
 
-    const campaigns = db
+    const participants = rawParticipants.map((p) => ({
+      ...p,
+      claimed: Boolean(p.claimed),
+      completed_missions: Number(p.completed_missions || 0),
+      avg_score: p.avg_score !== null && p.avg_score !== undefined ? Number(p.avg_score) : null,
+    }));
+
+    const rawCampaigns = await db
       .prepare(
         `SELECT c.*,
           (SELECT COUNT(*) FROM campaign_missions cm WHERE cm.campaign_id = c.campaign_id) AS mission_count,
@@ -336,23 +336,29 @@ export function createBaitCheckRouter() {
          WHERE c.organisation_id = ?
          ORDER BY c.created_at DESC`
       )
-      .all(tenantSlug)
-      .map((c) => {
-        const missionIds = db
+      .all(tenantSlug);
+
+    const campaigns = await Promise.all(
+      rawCampaigns.map(async (c) => {
+        const mRows = await db
           .prepare('SELECT mission_id FROM campaign_missions WHERE campaign_id = ? ORDER BY position ASC')
-          .all(c.campaign_id)
-          .map((r) => r.mission_id);
+          .all(c.campaign_id);
         return {
           ...c,
+          mission_count: Number(c.mission_count || 0),
+          participant_count: Number(c.participant_count || 0),
+          assignment_count: Number(c.assignment_count || 0),
+          completed_assignments: Number(c.completed_assignments || 0),
           schedule_config: parseScheduleConfigJson(c.schedule_config_json, c),
-          mission_ids: missionIds,
+          mission_ids: mRows.map((r) => r.mission_id),
         };
-      });
+      })
+    );
 
-    const attemptStats = db
+    const attemptStats = await db
       .prepare(
         `SELECT COUNT(*) AS completed_attempts,
-                ROUND(AVG(a.normalized_score), 1) AS avg_score,
+                ROUND(AVG(a.normalized_score)::numeric, 1) AS avg_score,
                 SUM(CASE WHEN a.normalized_score >= 70 THEN 1 ELSE 0 END) AS passed
          FROM attempts a
          JOIN participants p ON p.participant_id = a.participant_id
@@ -387,22 +393,23 @@ export function createBaitCheckRouter() {
         completion_rate_pct:
           totalAssignments > 0 ? Math.round((completedAssignments / totalAssignments) * 1000) / 10 : 0,
         completed_attempts: completedAttempts,
-        avg_score: attemptStats?.avg_score !== null && attemptStats?.avg_score !== undefined
-          ? Number(attemptStats.avg_score)
-          : 0,
+        avg_score:
+          attemptStats?.avg_score !== null && attemptStats?.avg_score !== undefined
+            ? Number(attemptStats.avg_score)
+            : 0,
         pass_rate_pct:
           completedAttempts > 0 ? Math.round((passed / completedAttempts) * 1000) / 10 : 0,
       },
       participants,
       campaigns,
       missions: listPublicMissions(),
-      leaderboard: getAnnualLeaderboard({ organisationId: tenantSlug }),
+      leaderboard: await getAnnualLeaderboard({ organisationId: tenantSlug }),
       frequencies: CHALLENGE_FREQUENCIES,
     });
   });
 
   // 3. Update Tenant Organisation Settings & Schedule
-  router.patch('/tenants/:slug/settings', (req, res) => {
+  router.patch('/tenants/:slug/settings', async (req, res) => {
     const tenantSlug = normalizeSlug(req.params.slug);
     if (!tenantSlug) return res.status(400).json({ error: 'Invalid tenant slug' });
     if (!verifyRequestAuth(req, tenantSlug)) {
@@ -410,7 +417,7 @@ export function createBaitCheckRouter() {
     }
 
     const db = getDb();
-    const existing = ensureOrganisation(db, tenantSlug, req.body?.name);
+    const existing = await ensureOrganisation(db, tenantSlug, req.body?.name);
 
     const name = req.body?.name !== undefined ? String(req.body.name).trim() || existing.name : existing.name;
     const timezone =
@@ -456,47 +463,51 @@ export function createBaitCheckRouter() {
     const now = nowDate.toISOString();
     let rescheduledAssignments = 0;
 
-    withTransaction((tx) => {
-      tx.prepare(
-        `UPDATE organisations
-         SET name = ?, timezone = ?, domain_whitelist = ?, compliance_notes = ?,
-             challenge_frequency = ?, schedule_config_json = ?, schedule_updated_at = ?, updated_at = ?
-         WHERE organisation_id = ?`
-      ).run(
-        name,
-        timezone,
-        domainWhitelist,
-        complianceNotes,
-        challengeFrequency,
-        scheduleConfigJson,
-        now,
-        now,
-        tenantSlug
-      );
+    await withTransaction(async (tx) => {
+      await tx
+        .prepare(
+          `UPDATE organisations
+           SET name = ?, timezone = ?, domain_whitelist = ?, compliance_notes = ?,
+               challenge_frequency = ?, schedule_config_json = ?, schedule_updated_at = ?, updated_at = ?
+           WHERE organisation_id = ?`
+        )
+        .run(
+          name,
+          timezone,
+          domainWhitelist,
+          complianceNotes,
+          challengeFrequency,
+          scheduleConfigJson,
+          now,
+          now,
+          tenantSlug
+        );
 
       if (applyToActive) {
-        const activeCampaigns = tx
+        const activeCampaigns = await tx
           .prepare(
             "SELECT campaign_id FROM campaigns WHERE organisation_id = ? AND status IN ('draft', 'active', 'paused')"
           )
           .all(tenantSlug);
         for (const camp of activeCampaigns) {
-          tx.prepare(
-            `UPDATE campaigns
-             SET challenge_frequency = ?, timezone = ?, schedule_config_json = ?,
-                 release_weekday = ?, release_hour = ?, release_minute = ?, updated_at = ?
-             WHERE campaign_id = ?`
-          ).run(
-            challengeFrequency,
-            timezone,
-            scheduleConfigJson,
-            scheduleConfigObj.release_weekday,
-            scheduleConfigObj.release_hour,
-            scheduleConfigObj.release_minute,
-            now,
-            camp.campaign_id
-          );
-          rescheduledAssignments += recalculateFutureAssignmentsForCampaign(tx, camp.campaign_id, {
+          await tx
+            .prepare(
+              `UPDATE campaigns
+               SET challenge_frequency = ?, timezone = ?, schedule_config_json = ?,
+                   release_weekday = ?, release_hour = ?, release_minute = ?, updated_at = ?
+               WHERE campaign_id = ?`
+            )
+            .run(
+              challengeFrequency,
+              timezone,
+              scheduleConfigJson,
+              scheduleConfigObj.release_weekday,
+              scheduleConfigObj.release_hour,
+              scheduleConfigObj.release_minute,
+              now,
+              camp.campaign_id
+            );
+          rescheduledAssignments += await recalculateFutureAssignmentsForCampaign(tx, camp.campaign_id, {
             frequency: challengeFrequency,
             timeZone: timezone,
             nowDate,
@@ -505,7 +516,9 @@ export function createBaitCheckRouter() {
       }
     });
 
-    const updatedOrg = db.prepare('SELECT * FROM organisations WHERE organisation_id = ?').get(tenantSlug);
+    const updatedOrg = await db
+      .prepare('SELECT * FROM organisations WHERE organisation_id = ?')
+      .get(tenantSlug);
     return res.json({
       organisation: {
         ...updatedOrg,
@@ -517,7 +530,7 @@ export function createBaitCheckRouter() {
   });
 
   // 4. Issue Fresh Single-Use Player Invite Links for Tenant Staff
-  router.post('/tenants/:slug/invitations', (req, res) => {
+  router.post('/tenants/:slug/invitations', async (req, res) => {
     const tenantSlug = normalizeSlug(req.params.slug);
     if (!tenantSlug) return res.status(400).json({ error: 'Invalid tenant slug' });
     if (!verifyRequestAuth(req, tenantSlug)) {
@@ -525,7 +538,7 @@ export function createBaitCheckRouter() {
     }
 
     const db = getDb();
-    ensureOrganisation(db, tenantSlug);
+    await ensureOrganisation(db, tenantSlug);
 
     const requestedEmails = Array.isArray(req.body?.emails)
       ? [...new Set(req.body.emails.map((e) => String(e || '').trim().toLowerCase()).filter(Boolean))]
@@ -533,7 +546,7 @@ export function createBaitCheckRouter() {
     const onlyUnclaimed = req.body?.only_unclaimed !== false;
     const baseUrl = getPublicPlayerBaseUrl(req, req.body?.public_base_url);
 
-    let candidates = db
+    let candidates = await db
       .prepare(
         `SELECT p.participant_id, p.email, p.full_name, p.display_alias, p.department,
                 EXISTS(SELECT 1 FROM participant_identities pi WHERE pi.participant_id = p.participant_id) AS claimed
@@ -554,7 +567,7 @@ export function createBaitCheckRouter() {
     const expiresAt = new Date(now.getTime() + INVITATION_TTL_DAYS * 86400 * 1000).toISOString();
     const issued = [];
 
-    withTransaction((tx) => {
+    await withTransaction(async (tx) => {
       const revokeStmt = tx.prepare(
         'UPDATE participant_invitations SET revoked_at = ? WHERE participant_id = ? AND consumed_at IS NULL AND revoked_at IS NULL'
       );
@@ -571,8 +584,8 @@ export function createBaitCheckRouter() {
         const emailHash = sha256Hex(p.email.trim().toLowerCase());
         const invitationId = `inv_${crypto.randomUUID()}`;
 
-        revokeStmt.run(nowIso, p.participant_id);
-        insertStmt.run(invitationId, p.participant_id, tokenHash, emailHash, expiresAt, nowIso);
+        await revokeStmt.run(nowIso, p.participant_id);
+        await insertStmt.run(invitationId, p.participant_id, tokenHash, emailHash, expiresAt, nowIso);
         issued.push({
           invitation_id: invitationId,
           participant_id: p.participant_id,
@@ -589,7 +602,7 @@ export function createBaitCheckRouter() {
   });
 
   // 5. Create (and optionally immediately launch) a Tenant Campaign
-  router.post('/tenants/:slug/campaigns', (req, res) => {
+  router.post('/tenants/:slug/campaigns', async (req, res) => {
     const tenantSlug = normalizeSlug(req.params.slug);
     if (!tenantSlug) return res.status(400).json({ error: 'Invalid tenant slug' });
     if (!verifyRequestAuth(req, tenantSlug)) {
@@ -597,7 +610,7 @@ export function createBaitCheckRouter() {
     }
 
     const db = getDb();
-    const org = ensureOrganisation(db, tenantSlug, req.body?.org_name);
+    const org = await ensureOrganisation(db, tenantSlug, req.body?.org_name);
 
     const name = String(req.body?.name || '').trim();
     if (!name || name.length > 150) {
@@ -652,27 +665,29 @@ export function createBaitCheckRouter() {
 
     try {
       let launchStats = { enrolledCount: 0, missionCount: missionIds.length };
-      withTransaction((tx) => {
-        tx.prepare(
-          `INSERT INTO campaigns (
-            campaign_id, organisation_id, name, description, status, timezone,
-            challenge_frequency, schedule_config_json,
-            release_weekday, release_hour, release_minute, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?)`
-        ).run(
-          campaignId,
-          tenantSlug,
-          name,
-          description,
-          timezone,
-          rawFreq,
-          JSON.stringify(scheduleConfigObj),
-          scheduleConfigObj.release_weekday,
-          scheduleConfigObj.release_hour,
-          scheduleConfigObj.release_minute,
-          nowIso,
-          nowIso
-        );
+      await withTransaction(async (tx) => {
+        await tx
+          .prepare(
+            `INSERT INTO campaigns (
+              campaign_id, organisation_id, name, description, status, timezone,
+              challenge_frequency, schedule_config_json,
+              release_weekday, release_hour, release_minute, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .run(
+            campaignId,
+            tenantSlug,
+            name,
+            description,
+            timezone,
+            rawFreq,
+            JSON.stringify(scheduleConfigObj),
+            scheduleConfigObj.release_weekday,
+            scheduleConfigObj.release_hour,
+            scheduleConfigObj.release_minute,
+            nowIso,
+            nowIso
+          );
 
         let pos = 1;
         for (const mId of missionIds) {
@@ -680,14 +695,16 @@ export function createBaitCheckRouter() {
           if (!pkg) {
             throw Object.assign(new Error(`Unknown mission_id '${mId}'`), { statusCode: 400 });
           }
-          tx.prepare(
-            `INSERT INTO campaign_missions (cm_id, campaign_id, mission_id, mission_version, position, added_at)
-             VALUES (?, ?, ?, ?, ?, ?)`
-          ).run(`cm_${crypto.randomUUID()}`, campaignId, pkg.id, pkg.version, pos, nowIso);
+          await tx
+            .prepare(
+              `INSERT INTO campaign_missions (cm_id, campaign_id, mission_id, mission_version, position, added_at)
+               VALUES (?, ?, ?, ?, ?, ?)`
+            )
+            .run(`cm_${crypto.randomUUID()}`, campaignId, pkg.id, pkg.version, pos, nowIso);
           pos += 1;
         }
 
-        let targetParticipants = tx
+        let targetParticipants = await tx
           .prepare(
             "SELECT participant_id, email, department, business_unit FROM participants WHERE organisation_id = ? AND status = 'active'"
           )
@@ -703,24 +720,24 @@ export function createBaitCheckRouter() {
         }
 
         const addP = tx.prepare(
-          `INSERT OR IGNORE INTO campaign_participants (cp_id, campaign_id, participant_id, added_at)
-           VALUES (?, ?, ?, ?)`
+          `INSERT INTO campaign_participants (cp_id, campaign_id, participant_id, added_at)
+           VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`
         );
         for (const p of targetParticipants) {
-          addP.run(`cp_${crypto.randomUUID()}`, campaignId, p.participant_id, nowIso);
+          await addP.run(`cp_${crypto.randomUUID()}`, campaignId, p.participant_id, nowIso);
         }
         launchStats.enrolledCount = targetParticipants.length;
 
         if (launchImmediately) {
-          const campRow = tx.prepare('SELECT * FROM campaigns WHERE campaign_id = ?').get(campaignId);
-          launchStats = createAssignmentsForCampaignLaunch(tx, campRow, org, nowDate);
-          tx.prepare(
-            'UPDATE campaigns SET status = ?, launched_at = ?, updated_at = ? WHERE campaign_id = ?'
-          ).run('active', nowIso, nowIso, campaignId);
+          const campRow = await tx.prepare('SELECT * FROM campaigns WHERE campaign_id = ?').get(campaignId);
+          launchStats = await createAssignmentsForCampaignLaunch(tx, campRow, org, nowDate);
+          await tx
+            .prepare('UPDATE campaigns SET status = ?, launched_at = ?, updated_at = ? WHERE campaign_id = ?')
+            .run('active', nowIso, nowIso, campaignId);
         }
       });
 
-      const created = db.prepare('SELECT * FROM campaigns WHERE campaign_id = ?').get(campaignId);
+      const created = await db.prepare('SELECT * FROM campaigns WHERE campaign_id = ?').get(campaignId);
       return res.status(201).json({
         campaign: created,
         enrolled_count: launchStats.enrolledCount,
@@ -732,7 +749,7 @@ export function createBaitCheckRouter() {
   });
 
   // 6. Transition Tenant Campaign Status (launch/pause/resume/complete/archive)
-  router.post('/tenants/:slug/campaigns/:campaignId/transition', (req, res) => {
+  router.post('/tenants/:slug/campaigns/:campaignId/transition', async (req, res) => {
     const tenantSlug = normalizeSlug(req.params.slug);
     if (!tenantSlug) return res.status(400).json({ error: 'Invalid tenant slug' });
     if (!verifyRequestAuth(req, tenantSlug)) {
@@ -752,8 +769,8 @@ export function createBaitCheckRouter() {
     if (!rule) return res.status(400).json({ error: 'Invalid transition action.' });
 
     try {
-      const updated = withTransaction((tx) => {
-        const campaign = tx
+      const updated = await withTransaction(async (tx) => {
+        const campaign = await tx
           .prepare('SELECT * FROM campaigns WHERE campaign_id = ? AND organisation_id = ?')
           .get(req.params.campaignId, tenantSlug);
         if (!campaign) throw Object.assign(new Error('Campaign not found.'), { statusCode: 404 });
@@ -767,13 +784,13 @@ export function createBaitCheckRouter() {
         const nowDate = new Date();
         const nowIso = nowDate.toISOString();
         if (action === 'launch') {
-          const org = ensureOrganisation(tx, tenantSlug);
-          createAssignmentsForCampaignLaunch(tx, campaign, org, nowDate);
+          const org = await ensureOrganisation(tx, tenantSlug);
+          await createAssignmentsForCampaignLaunch(tx, campaign, org, nowDate);
         }
 
-        tx.prepare(
-          `UPDATE campaigns SET status = ?, ${rule.col} = ?, updated_at = ? WHERE campaign_id = ?`
-        ).run(rule.to, nowIso, nowIso, campaign.campaign_id);
+        await tx
+          .prepare(`UPDATE campaigns SET status = ?, ${rule.col} = ?, updated_at = ? WHERE campaign_id = ?`)
+          .run(rule.to, nowIso, nowIso, campaign.campaign_id);
         return tx.prepare('SELECT * FROM campaigns WHERE campaign_id = ?').get(campaign.campaign_id);
       });
       return res.json({ campaign: updated });
@@ -783,7 +800,7 @@ export function createBaitCheckRouter() {
   });
 
   // 7. Update Tenant Campaign Schedule
-  router.patch('/tenants/:slug/campaigns/:campaignId/schedule', (req, res) => {
+  router.patch('/tenants/:slug/campaigns/:campaignId/schedule', async (req, res) => {
     const tenantSlug = normalizeSlug(req.params.slug);
     if (!tenantSlug) return res.status(400).json({ error: 'Invalid tenant slug' });
     if (!verifyRequestAuth(req, tenantSlug)) {
@@ -791,7 +808,7 @@ export function createBaitCheckRouter() {
     }
 
     const db = getDb();
-    const campaign = db
+    const campaign = await db
       .prepare('SELECT * FROM campaigns WHERE campaign_id = ? AND organisation_id = ?')
       .get(req.params.campaignId, tenantSlug);
     if (!campaign) return res.status(404).json({ error: 'Campaign not found.' });
@@ -829,31 +846,35 @@ export function createBaitCheckRouter() {
     const nowIso = nowDate.toISOString();
     let rescheduledAssignments = 0;
 
-    withTransaction((tx) => {
-      tx.prepare(
-        `UPDATE campaigns
-         SET challenge_frequency = ?, timezone = ?, schedule_config_json = ?,
-             release_weekday = ?, release_hour = ?, release_minute = ?, updated_at = ?
-         WHERE campaign_id = ?`
-      ).run(
-        rawFreq,
-        tz,
-        JSON.stringify(nextConfig),
-        nextConfig.release_weekday,
-        nextConfig.release_hour,
-        nextConfig.release_minute,
-        nowIso,
-        campaign.campaign_id
-      );
+    await withTransaction(async (tx) => {
+      await tx
+        .prepare(
+          `UPDATE campaigns
+           SET challenge_frequency = ?, timezone = ?, schedule_config_json = ?,
+               release_weekday = ?, release_hour = ?, release_minute = ?, updated_at = ?
+           WHERE campaign_id = ?`
+        )
+        .run(
+          rawFreq,
+          tz,
+          JSON.stringify(nextConfig),
+          nextConfig.release_weekday,
+          nextConfig.release_hour,
+          nextConfig.release_minute,
+          nowIso,
+          campaign.campaign_id
+        );
 
-      rescheduledAssignments = recalculateFutureAssignmentsForCampaign(tx, campaign.campaign_id, {
+      rescheduledAssignments = await recalculateFutureAssignmentsForCampaign(tx, campaign.campaign_id, {
         frequency: rawFreq,
         timeZone: tz,
         nowDate,
       });
     });
 
-    const updated = db.prepare('SELECT * FROM campaigns WHERE campaign_id = ?').get(campaign.campaign_id);
+    const updated = await db
+      .prepare('SELECT * FROM campaigns WHERE campaign_id = ?')
+      .get(campaign.campaign_id);
     return res.json({
       campaign: updated,
       current_period: getPeriodBounds(nowDate, rawFreq, tz),
@@ -867,7 +888,7 @@ export function createBaitCheckRouter() {
 export async function emitBaitCheckMissionEvent({ participantId, attemptId, normalizedScore, progression }) {
   if (!participantId) return;
   const db = getDb();
-  const participant = db
+  const participant = await db
     .prepare('SELECT email, organisation_id FROM participants WHERE participant_id = ?')
     .get(participantId);
   if (!participant?.email || !participant?.organisation_id) return;
@@ -878,7 +899,7 @@ export async function emitBaitCheckMissionEvent({ participantId, attemptId, norm
   if (!secret || !baseUrl) return;
 
   const xpDelta = Array.isArray(progression?.xp_awarded)
-    ? progression.xp_awarded.reduce((sum, item) => sum + Number(item?.amount || item?.xp || 0), 0)
+    ? progression.xp_awarded.reduce((sum, item) => sum + Number(item?.xp_delta || item?.amount || item?.xp || 0), 0)
     : 0;
 
   const rawBody = JSON.stringify({

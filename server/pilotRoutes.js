@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import express from 'express';
-import { createOnlineBackup, getDb, listBackups, withTransaction } from './db.js';
+import { createOnlineBackup, getDb, listBackups, withTransaction, wrapAsyncRouter } from './db.js';
 import { listAuditEvents, recordAuditEvent, verifyAuditChain } from './audit.js';
 import { requireAdminAuth } from './adminAuth.js';
 import {
@@ -166,8 +166,8 @@ function normalizeOptionalEmail(raw) {
   return { email: cleaned, valid: true };
 }
 
-function getParticipantResolvedEmail(db, participantId) {
-  const row = db
+async function getParticipantResolvedEmail(db, participantId) {
+  const row = await db
     .prepare(
       `SELECT COALESCE(
          NULLIF((
@@ -188,7 +188,7 @@ function getParticipantResolvedEmail(db, participantId) {
   return row?.email || null;
 }
 
-export function resolveParticipantFromRequest(req) {
+export async function resolveParticipantFromRequest(req) {
   const db = getDb();
   let rawToken = null;
   const authHeader = req.headers.authorization;
@@ -201,7 +201,7 @@ export function resolveParticipantFromRequest(req) {
   if (!rawToken) return null;
 
   const sessionHash = sha256Hex(rawToken);
-  const row = db
+  const row = await db
     .prepare(
       `SELECT s.session_id, s.expires_at, s.revoked_at,
               p.participant_id, p.organisation_id, p.external_id, p.full_name,
@@ -228,10 +228,9 @@ export function resolveParticipantFromRequest(req) {
   if (new Date(row.expires_at).getTime() <= Date.now()) return null;
   if (row.status !== 'active') return null;
 
-  db.prepare('UPDATE participant_sessions SET last_seen_at = ? WHERE session_id = ?').run(
-    new Date().toISOString(),
-    row.session_id
-  );
+  await db
+    .prepare('UPDATE participant_sessions SET last_seen_at = ? WHERE session_id = ?')
+    .run(new Date().toISOString(), row.session_id);
 
   return {
     sessionId: row.session_id,
@@ -249,41 +248,43 @@ export function resolveParticipantFromRequest(req) {
   };
 }
 
-function issueParticipantSession(db, participantId, req) {
+async function issueParticipantSession(db, participantId, req) {
   const rawToken = crypto.randomBytes(32).toString('base64url');
   const sessionHash = sha256Hex(rawToken);
   const now = new Date();
   const expiresAt = new Date(now.getTime() + PLAYER_SESSION_TTL_MS).toISOString();
 
-  db.prepare(
-    `INSERT INTO participant_sessions (
-      session_id, participant_id, created_at, expires_at, last_seen_at, user_agent
-    ) VALUES (?, ?, ?, ?, ?, ?)`
-  ).run(
-    sessionHash,
-    participantId,
-    now.toISOString(),
-    expiresAt,
-    now.toISOString(),
-    String(req.headers['user-agent'] || '').slice(0, 255)
-  );
+  await db
+    .prepare(
+      `INSERT INTO participant_sessions (
+        session_id, participant_id, created_at, expires_at, last_seen_at, user_agent
+      ) VALUES (?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      sessionHash,
+      participantId,
+      now.toISOString(),
+      expiresAt,
+      now.toISOString(),
+      String(req.headers['user-agent'] || '').slice(0, 255)
+    );
 
   return { rawToken, expiresAt };
 }
 
-function getDefaultOrganisation(db) {
-  return db.prepare('SELECT * FROM organisations ORDER BY created_at ASC LIMIT 1').get() || null;
+async function getDefaultOrganisation(db) {
+  return (await db.prepare('SELECT * FROM organisations ORDER BY created_at ASC LIMIT 1').get()) || null;
 }
 
 export function createOperatorRouter() {
-  const router = express.Router();
+  const router = wrapAsyncRouter(express.Router());
   router.use(requireAdminAuth);
 
   // --- Dashboard Overview ---
-  router.get('/overview', (req, res) => {
+  router.get('/overview', async (req, res) => {
     const db = getDb();
-    const org = getDefaultOrganisation(db);
-    const participants = db
+    const org = await getDefaultOrganisation(db);
+    const participants = await db
       .prepare(
         `SELECT
           COUNT(*) AS total,
@@ -294,7 +295,7 @@ export function createOperatorRouter() {
       )
       .get();
 
-    const campaigns = db
+    const campaigns = await db
       .prepare(
         `SELECT
           COUNT(*) AS total,
@@ -305,7 +306,7 @@ export function createOperatorRouter() {
       )
       .get();
 
-    const attempts = db
+    const attempts = await db
       .prepare(
         `SELECT
           COUNT(*) AS total,
@@ -317,11 +318,10 @@ export function createOperatorRouter() {
       .get();
 
     const missions = listPublicMissions();
-    const activeAdmins = Number(
-      db
-        .prepare("SELECT COUNT(*) AS c FROM admin_users WHERE status = 'active' AND totp_verified = 1")
-        .get()?.c || 0
-    );
+    const activeAdminsRow = await db
+      .prepare("SELECT COUNT(*) AS c FROM admin_users WHERE status = 'active' AND totp_verified = 1")
+      .get();
+    const activeAdmins = Number(activeAdminsRow?.c || 0);
 
     const totalOfficial = Number(attempts?.total || 0);
     const completedOfficial = Number(attempts?.completed || 0);
@@ -353,9 +353,9 @@ export function createOperatorRouter() {
   });
 
   // --- Organisation Profile & Challenge Frequency Schedule ---
-  router.get('/organisation', (req, res) => {
+  router.get('/organisation', async (req, res) => {
     const db = getDb();
-    const org = getDefaultOrganisation(db);
+    const org = await getDefaultOrganisation(db);
     if (!org) return res.json({ organisation: null });
     const freq = normalizeFrequency(org.challenge_frequency, 'weekly');
     const tz = normalizeTimeZone(org.timezone, 'UTC');
@@ -370,7 +370,7 @@ export function createOperatorRouter() {
     });
   });
 
-  router.post('/organisation', (req, res) => {
+  router.post('/organisation', async (req, res) => {
     const name = String(req.body?.name || '').trim();
     const rawTimezone = String(req.body?.timezone || 'UTC').trim() || 'UTC';
     if (!isValidTimeZone(rawTimezone)) {
@@ -397,7 +397,7 @@ export function createOperatorRouter() {
     }
 
     const db = getDb();
-    const existing = getDefaultOrganisation(db);
+    const existing = await getDefaultOrganisation(db);
     const nowDate = new Date();
     const now = nowDate.toISOString();
 
@@ -408,36 +408,40 @@ export function createOperatorRouter() {
         nextFreq !== normalizeFrequency(existing.challenge_frequency, 'weekly') || timezone !== existing.timezone;
 
       let rescheduledAssignments = 0;
-      withTransaction((tx) => {
-        tx.prepare(
-          `UPDATE organisations
-           SET name = ?, timezone = ?, domain_whitelist = ?, compliance_notes = ?,
-               challenge_frequency = ?, schedule_config_json = ?,
-               schedule_updated_at = CASE WHEN ? THEN ? ELSE schedule_updated_at END,
-               updated_at = ?
-           WHERE organisation_id = ?`
-        ).run(
-          name,
-          timezone,
-          domainWhitelist,
-          complianceNotes,
-          nextFreq,
-          nextConfigJson,
-          freqChanged ? 1 : 0,
-          now,
-          now,
-          existing.organisation_id
-        );
+      await withTransaction(async (tx) => {
+        await tx
+          .prepare(
+            `UPDATE organisations
+             SET name = ?, timezone = ?, domain_whitelist = ?, compliance_notes = ?,
+                 challenge_frequency = ?, schedule_config_json = ?,
+                 schedule_updated_at = CASE WHEN ? = 1 THEN ? ELSE schedule_updated_at END,
+                 updated_at = ?
+             WHERE organisation_id = ?`
+          )
+          .run(
+            name,
+            timezone,
+            domainWhitelist,
+            complianceNotes,
+            nextFreq,
+            nextConfigJson,
+            freqChanged ? 1 : 0,
+            now,
+            now,
+            existing.organisation_id
+          );
 
         if (applyToActive) {
-          const activeCampaigns = tx
+          const activeCampaigns = await tx
             .prepare("SELECT campaign_id FROM campaigns WHERE organisation_id = ? AND status IN ('draft', 'active', 'paused')")
             .all(existing.organisation_id);
           for (const camp of activeCampaigns) {
-            tx.prepare(
-              'UPDATE campaigns SET challenge_frequency = ?, timezone = ?, schedule_config_json = ?, updated_at = ? WHERE campaign_id = ?'
-            ).run(nextFreq, timezone, nextConfigJson, now, camp.campaign_id);
-            rescheduledAssignments += recalculateFutureAssignmentsForCampaign(tx, camp.campaign_id, {
+            await tx
+              .prepare(
+                'UPDATE campaigns SET challenge_frequency = ?, timezone = ?, schedule_config_json = ?, updated_at = ? WHERE campaign_id = ?'
+              )
+              .run(nextFreq, timezone, nextConfigJson, now, camp.campaign_id);
+            rescheduledAssignments += await recalculateFutureAssignmentsForCampaign(tx, camp.campaign_id, {
               frequency: nextFreq,
               timeZone: timezone,
               nowDate,
@@ -445,7 +449,7 @@ export function createOperatorRouter() {
           }
         }
 
-        recordAuditEvent({
+        await recordAuditEvent({
           db: tx,
           actorType: 'admin',
           actorId: req.adminAuth.admin.admin_id,
@@ -462,7 +466,7 @@ export function createOperatorRouter() {
         });
       });
 
-      const updatedOrg = db
+      const updatedOrg = await db
         .prepare('SELECT * FROM organisations WHERE organisation_id = ?')
         .get(existing.organisation_id);
       return res.json({
@@ -478,25 +482,27 @@ export function createOperatorRouter() {
     const orgId = `org_${crypto.randomUUID()}`;
     const initFreq = challengeFrequency || 'weekly';
     const initConfigJson = scheduleConfig || JSON.stringify(sanitizeScheduleConfig({}));
-    db.prepare(
-      `INSERT INTO organisations (
-        organisation_id, name, timezone, domain_whitelist, compliance_notes,
-        challenge_frequency, schedule_config_json, schedule_updated_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(
-      orgId,
-      name,
-      timezone,
-      domainWhitelist,
-      complianceNotes,
-      initFreq,
-      initConfigJson,
-      now,
-      now,
-      now
-    );
+    await db
+      .prepare(
+        `INSERT INTO organisations (
+          organisation_id, name, timezone, domain_whitelist, compliance_notes,
+          challenge_frequency, schedule_config_json, schedule_updated_at, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        orgId,
+        name,
+        timezone,
+        domainWhitelist,
+        complianceNotes,
+        initFreq,
+        initConfigJson,
+        now,
+        now,
+        now
+      );
 
-    recordAuditEvent({
+    await recordAuditEvent({
       db,
       actorType: 'admin',
       actorId: req.adminAuth.admin.admin_id,
@@ -506,7 +512,7 @@ export function createOperatorRouter() {
       metadata: { name, timezone, challenge_frequency: initFreq },
     });
 
-    const createdOrg = db.prepare('SELECT * FROM organisations WHERE organisation_id = ?').get(orgId);
+    const createdOrg = await db.prepare('SELECT * FROM organisations WHERE organisation_id = ?').get(orgId);
     return res.status(201).json({
       organisation: {
         ...createdOrg,
@@ -516,9 +522,9 @@ export function createOperatorRouter() {
     });
   });
 
-  router.patch('/organisation', (req, res) => {
+  router.patch('/organisation', async (req, res) => {
     const db = getDb();
-    const existing = getDefaultOrganisation(db);
+    const existing = await getDefaultOrganisation(db);
     if (!existing) {
       return res.status(404).json({ error: 'Organisation not configured yet.' });
     }
@@ -559,33 +565,37 @@ export function createOperatorRouter() {
     const now = nowDate.toISOString();
     let rescheduledAssignments = 0;
 
-    withTransaction((tx) => {
-      tx.prepare(
-        `UPDATE organisations
-         SET name = ?, timezone = ?, domain_whitelist = ?, compliance_notes = ?,
-             challenge_frequency = ?, schedule_config_json = ?, schedule_updated_at = ?, updated_at = ?
-         WHERE organisation_id = ?`
-      ).run(
-        name,
-        timezone,
-        domainWhitelist,
-        complianceNotes,
-        challengeFrequency,
-        scheduleConfigJson,
-        now,
-        now,
-        existing.organisation_id
-      );
+    await withTransaction(async (tx) => {
+      await tx
+        .prepare(
+          `UPDATE organisations
+           SET name = ?, timezone = ?, domain_whitelist = ?, compliance_notes = ?,
+               challenge_frequency = ?, schedule_config_json = ?, schedule_updated_at = ?, updated_at = ?
+           WHERE organisation_id = ?`
+        )
+        .run(
+          name,
+          timezone,
+          domainWhitelist,
+          complianceNotes,
+          challengeFrequency,
+          scheduleConfigJson,
+          now,
+          now,
+          existing.organisation_id
+        );
 
       if (applyToActive) {
-        const activeCampaigns = tx
+        const activeCampaigns = await tx
           .prepare("SELECT campaign_id FROM campaigns WHERE organisation_id = ? AND status IN ('draft', 'active', 'paused')")
           .all(existing.organisation_id);
         for (const camp of activeCampaigns) {
-          tx.prepare(
-            'UPDATE campaigns SET challenge_frequency = ?, timezone = ?, schedule_config_json = ?, updated_at = ? WHERE campaign_id = ?'
-          ).run(challengeFrequency, timezone, scheduleConfigJson, now, camp.campaign_id);
-          rescheduledAssignments += recalculateFutureAssignmentsForCampaign(tx, camp.campaign_id, {
+          await tx
+            .prepare(
+              'UPDATE campaigns SET challenge_frequency = ?, timezone = ?, schedule_config_json = ?, updated_at = ? WHERE campaign_id = ?'
+            )
+            .run(challengeFrequency, timezone, scheduleConfigJson, now, camp.campaign_id);
+          rescheduledAssignments += await recalculateFutureAssignmentsForCampaign(tx, camp.campaign_id, {
             frequency: challengeFrequency,
             timeZone: timezone,
             nowDate,
@@ -593,7 +603,7 @@ export function createOperatorRouter() {
         }
       }
 
-      recordAuditEvent({
+      await recordAuditEvent({
         db: tx,
         actorType: 'admin',
         actorId: req.adminAuth.admin.admin_id,
@@ -609,7 +619,7 @@ export function createOperatorRouter() {
       });
     });
 
-    const updatedOrg = db
+    const updatedOrg = await db
       .prepare('SELECT * FROM organisations WHERE organisation_id = ?')
       .get(existing.organisation_id);
     return res.json({
@@ -623,9 +633,9 @@ export function createOperatorRouter() {
   });
 
   // --- Dedicated Organisation Challenge Schedule Configuration Endpoint ---
-  router.get('/schedule-config', (_req, res) => {
+  router.get('/schedule-config', async (_req, res) => {
     const db = getDb();
-    const org = getDefaultOrganisation(db);
+    const org = await getDefaultOrganisation(db);
     if (!org) {
       return res.json({
         configured: false,
@@ -650,9 +660,9 @@ export function createOperatorRouter() {
     });
   });
 
-  router.patch('/schedule-config', (req, res) => {
+  router.patch('/schedule-config', async (req, res) => {
     const db = getDb();
-    const org = getDefaultOrganisation(db);
+    const org = await getDefaultOrganisation(db);
     if (!org) {
       return res.status(404).json({ error: 'Configure the organisation profile before setting schedule frequency.' });
     }
@@ -681,24 +691,28 @@ export function createOperatorRouter() {
     let rescheduledAssignments = 0;
     let updatedCampaigns = 0;
 
-    withTransaction((tx) => {
-      tx.prepare(
-        `UPDATE organisations
-         SET challenge_frequency = ?, timezone = ?, schedule_config_json = ?,
-             schedule_updated_at = ?, updated_at = ?
-         WHERE organisation_id = ?`
-      ).run(rawFreq, tz, configJson, nowIso, nowIso, org.organisation_id);
+    await withTransaction(async (tx) => {
+      await tx
+        .prepare(
+          `UPDATE organisations
+           SET challenge_frequency = ?, timezone = ?, schedule_config_json = ?,
+               schedule_updated_at = ?, updated_at = ?
+           WHERE organisation_id = ?`
+        )
+        .run(rawFreq, tz, configJson, nowIso, nowIso, org.organisation_id);
 
       if (applyToActive) {
-        const camps = tx
+        const camps = await tx
           .prepare("SELECT campaign_id FROM campaigns WHERE organisation_id = ? AND status IN ('draft', 'active', 'paused')")
           .all(org.organisation_id);
         for (const camp of camps) {
-          tx.prepare(
-            'UPDATE campaigns SET challenge_frequency = ?, timezone = ?, schedule_config_json = ?, updated_at = ? WHERE campaign_id = ?'
-          ).run(rawFreq, tz, configJson, nowIso, camp.campaign_id);
+          await tx
+            .prepare(
+              'UPDATE campaigns SET challenge_frequency = ?, timezone = ?, schedule_config_json = ?, updated_at = ? WHERE campaign_id = ?'
+            )
+            .run(rawFreq, tz, configJson, nowIso, camp.campaign_id);
           updatedCampaigns += 1;
-          rescheduledAssignments += recalculateFutureAssignmentsForCampaign(tx, camp.campaign_id, {
+          rescheduledAssignments += await recalculateFutureAssignmentsForCampaign(tx, camp.campaign_id, {
             frequency: rawFreq,
             timeZone: tz,
             nowDate,
@@ -706,7 +720,7 @@ export function createOperatorRouter() {
         }
       }
 
-      recordAuditEvent({
+      await recordAuditEvent({
         db: tx,
         actorType: 'admin',
         actorId: req.adminAuth.admin.admin_id,
@@ -736,7 +750,7 @@ export function createOperatorRouter() {
   });
 
   // --- Participants Roster ---
-  router.get('/participants', (req, res) => {
+  router.get('/participants', async (req, res) => {
     const db = getDb();
     const clauses = [];
     const params = [];
@@ -756,7 +770,7 @@ export function createOperatorRouter() {
     if (req.query.q) {
       const like = `%${String(req.query.q).trim()}%`;
       clauses.push(
-        `(p.external_id LIKE ? OR p.full_name LIKE ? OR p.display_alias LIKE ? OR p.department LIKE ? OR p.email LIKE ? OR EXISTS (SELECT 1 FROM participant_identities pi WHERE pi.participant_id = p.participant_id AND pi.email LIKE ?))`
+        `(p.external_id ILIKE ? OR p.full_name ILIKE ? OR p.display_alias ILIKE ? OR p.department ILIKE ? OR p.email ILIKE ? OR EXISTS (SELECT 1 FROM participant_identities pi WHERE pi.participant_id = p.participant_id AND pi.email ILIKE ?))`
       );
       params.push(like, like, like, like, like, like);
     }
@@ -765,7 +779,7 @@ export function createOperatorRouter() {
     const limit = Math.max(1, Math.min(200, Number(req.query.limit) || 50));
     const offset = Math.max(0, Number(req.query.offset) || 0);
 
-    const items = db
+    const rawItems = await db
       .prepare(
         `SELECT p.*,
           COALESCE(
@@ -782,37 +796,37 @@ export function createOperatorRouter() {
          ORDER BY p.created_at DESC
          LIMIT ? OFFSET ?`
       )
-      .all(new Date().toISOString(), ...params, limit, offset)
-      .map(({ resolved_email, ...r }) => ({
-        ...r,
-        email: resolved_email || null,
-        claimed: Number(r.identity_count || 0) > 0,
-        google_linked: Number(r.google_identity_count || 0) > 0,
-        active_invite_count: Number(r.active_invite_count || 0),
-        total_invite_count: Number(r.total_invite_count || 0),
-        completed_missions: Number(r.completed_missions || 0),
-      }));
+      .all(new Date().toISOString(), ...params, limit, offset);
 
-    const total = Number(
-      db.prepare(`SELECT COUNT(*) AS c FROM participants p ${where}`).get(...params)?.c || 0
-    );
+    const items = rawItems.map(({ resolved_email, ...r }) => ({
+      ...r,
+      email: resolved_email || null,
+      claimed: Number(r.identity_count || 0) > 0,
+      google_linked: Number(r.google_identity_count || 0) > 0,
+      active_invite_count: Number(r.active_invite_count || 0),
+      total_invite_count: Number(r.total_invite_count || 0),
+      completed_missions: Number(r.completed_missions || 0),
+    }));
 
-    const departments = db
+    const totalRow = await db.prepare(`SELECT COUNT(*) AS c FROM participants p ${where}`).get(...params);
+    const total = Number(totalRow?.c || 0);
+
+    const deptRows = await db
       .prepare("SELECT DISTINCT department FROM participants WHERE department IS NOT NULL AND department != '' ORDER BY department")
-      .all()
-      .map((r) => r.department);
+      .all();
+    const departments = deptRows.map((r) => r.department);
 
-    const businessUnits = db
+    const buRows = await db
       .prepare("SELECT DISTINCT business_unit FROM participants WHERE business_unit IS NOT NULL AND business_unit != '' ORDER BY business_unit")
-      .all()
-      .map((r) => r.business_unit);
+      .all();
+    const businessUnits = buRows.map((r) => r.business_unit);
 
     res.json({ participants: items, total, limit, offset, departments, business_units: businessUnits });
   });
 
-  router.post('/participants', (req, res) => {
+  router.post('/participants', async (req, res) => {
     const db = getDb();
-    const org = getDefaultOrganisation(db);
+    const org = await getDefaultOrganisation(db);
     if (!org) {
       return res.status(400).json({ error: 'Configure the organisation profile before adding participants.' });
     }
@@ -838,26 +852,28 @@ export function createOperatorRouter() {
     const participantId = `part_${crypto.randomUUID()}`;
 
     try {
-      db.prepare(
-        `INSERT INTO participants (
-          participant_id, organisation_id, external_id, full_name, display_alias,
-          email, department, business_unit, status, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(
-        participantId,
-        org.organisation_id,
-        externalId,
-        fullName,
-        displayAlias,
-        emailParsed.email,
-        department,
-        businessUnit,
-        status,
-        now,
-        now
-      );
+      await db
+        .prepare(
+          `INSERT INTO participants (
+            participant_id, organisation_id, external_id, full_name, display_alias,
+            email, department, business_unit, status, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(
+          participantId,
+          org.organisation_id,
+          externalId,
+          fullName,
+          displayAlias,
+          emailParsed.email,
+          department,
+          businessUnit,
+          status,
+          now,
+          now
+        );
 
-      recordAuditEvent({
+      await recordAuditEvent({
         db,
         actorType: 'admin',
         actorId: req.adminAuth.admin.admin_id,
@@ -867,31 +883,31 @@ export function createOperatorRouter() {
         metadata: { external_id: externalId, department },
       });
 
-      const created = db
+      const created = await db
         .prepare('SELECT * FROM participants WHERE participant_id = ?')
         .get(participantId);
       return res.status(201).json({
         participant: {
           ...created,
-          email: getParticipantResolvedEmail(db, participantId),
+          email: await getParticipantResolvedEmail(db, participantId),
         },
       });
     } catch (err) {
-      if (/UNIQUE constraint failed/i.test(err.message)) {
+      if (err?.code === '23505' || /UNIQUE constraint failed|duplicate key value/i.test(String(err?.message || ''))) {
         return res.status(409).json({ error: `Participant with external_id '${externalId}' already exists.` });
       }
       return res.status(500).json({ error: err.message });
     }
   });
 
-  router.patch('/participants/:participantId', (req, res) => {
+  router.patch('/participants/:participantId', async (req, res) => {
     const db = getDb();
-    const existing = db
+    const existing = await db
       .prepare('SELECT * FROM participants WHERE participant_id = ?')
       .get(req.params.participantId);
     if (!existing) return res.status(404).json({ error: 'Participant not found.' });
 
-    const existingEmail = getParticipantResolvedEmail(db, existing.participant_id);
+    const existingEmail = await getParticipantResolvedEmail(db, existing.participant_id);
     if (req.body?.email !== undefined) {
       const requestedEmail = String(req.body.email ?? '').trim().toLowerCase();
       if (requestedEmail !== String(existingEmail || '').trim().toLowerCase()) {
@@ -907,7 +923,7 @@ export function createOperatorRouter() {
       return res.status(400).json({ error: 'Employee number (external_id) is required (max 100 chars).' });
     }
     if (externalId !== existing.external_id) {
-      const conflict = db
+      const conflict = await db
         .prepare(
           'SELECT participant_id FROM participants WHERE organisation_id = ? AND external_id = ? AND participant_id != ?'
         )
@@ -945,29 +961,31 @@ export function createOperatorRouter() {
     }
 
     const now = new Date().toISOString();
-    withTransaction((tx) => {
-      tx.prepare(
-        `UPDATE participants
-         SET external_id = ?, full_name = ?, display_alias = ?, department = ?, business_unit = ?, status = ?, updated_at = ?
-         WHERE participant_id = ?`
-      ).run(
-        externalId,
-        fullName,
-        displayAlias,
-        department,
-        businessUnit,
-        status,
-        now,
-        existing.participant_id
-      );
+    await withTransaction(async (tx) => {
+      await tx
+        .prepare(
+          `UPDATE participants
+           SET external_id = ?, full_name = ?, display_alias = ?, department = ?, business_unit = ?, status = ?, updated_at = ?
+           WHERE participant_id = ?`
+        )
+        .run(
+          externalId,
+          fullName,
+          displayAlias,
+          department,
+          businessUnit,
+          status,
+          now,
+          existing.participant_id
+        );
 
       // Immediately revoke active sessions & pending invitations if participant is deactivated or excluded
       let revokedInvites = 0;
       if (status !== 'active') {
-        tx.prepare(
-          'UPDATE participant_sessions SET revoked_at = ? WHERE participant_id = ? AND revoked_at IS NULL'
-        ).run(now, existing.participant_id);
-        const invRes = tx
+        await tx
+          .prepare('UPDATE participant_sessions SET revoked_at = ? WHERE participant_id = ? AND revoked_at IS NULL')
+          .run(now, existing.participant_id);
+        const invRes = await tx
           .prepare(
             'UPDATE participant_invitations SET revoked_at = ? WHERE participant_id = ? AND consumed_at IS NULL AND revoked_at IS NULL'
           )
@@ -984,7 +1002,7 @@ export function createOperatorRouter() {
             : 'participant.deactivated'
           : 'participant.updated';
 
-      recordAuditEvent({
+      await recordAuditEvent({
         db: tx,
         actorType: 'admin',
         actorId: req.adminAuth.admin.admin_id,
@@ -1003,26 +1021,26 @@ export function createOperatorRouter() {
       });
     });
 
-    const updated = db
+    const updated = await db
       .prepare('SELECT * FROM participants WHERE participant_id = ?')
       .get(existing.participant_id);
     return res.json({
       participant: {
         ...updated,
-        email: getParticipantResolvedEmail(db, existing.participant_id),
+        email: await getParticipantResolvedEmail(db, existing.participant_id),
       },
     });
   });
 
-  router.delete('/participants/:participantId', (req, res) => {
+  router.delete('/participants/:participantId', async (req, res) => {
     const participantId = String(req.params.participantId || '').trim();
     if (!participantId) {
       return res.status(400).json({ error: 'Participant ID is required.' });
     }
 
     try {
-      const deleted = withTransaction((tx) => {
-        const existing = tx
+      const deleted = await withTransaction(async (tx) => {
+        const existing = await tx
           .prepare('SELECT * FROM participants WHERE participant_id = ?')
           .get(participantId);
         if (!existing) {
@@ -1030,21 +1048,23 @@ export function createOperatorRouter() {
         }
 
         // Delete referencing child records in strict FK-safe order
-        tx.prepare('DELETE FROM participant_sessions WHERE participant_id = ?').run(participantId);
-        tx.prepare('DELETE FROM participant_invitations WHERE participant_id = ?').run(participantId);
-        tx.prepare('DELETE FROM participant_identities WHERE participant_id = ?').run(participantId);
-        tx.prepare('DELETE FROM mission_assignments WHERE participant_id = ?').run(participantId);
-        tx.prepare(
-          'UPDATE mission_assignments SET attempt_id = NULL WHERE attempt_id IN (SELECT attempt_id FROM attempts WHERE participant_id = ?)'
-        ).run(participantId);
-        tx.prepare('DELETE FROM campaign_participants WHERE participant_id = ?').run(participantId);
-        tx.prepare('DELETE FROM xp_ledger WHERE participant_id = ?').run(participantId);
-        tx.prepare('DELETE FROM player_badges WHERE participant_id = ?').run(participantId);
+        await tx.prepare('DELETE FROM participant_sessions WHERE participant_id = ?').run(participantId);
+        await tx.prepare('DELETE FROM participant_invitations WHERE participant_id = ?').run(participantId);
+        await tx.prepare('DELETE FROM participant_identities WHERE participant_id = ?').run(participantId);
+        await tx.prepare('DELETE FROM mission_assignments WHERE participant_id = ?').run(participantId);
+        await tx
+          .prepare(
+            'UPDATE mission_assignments SET attempt_id = NULL WHERE attempt_id IN (SELECT attempt_id FROM attempts WHERE participant_id = ?)'
+          )
+          .run(participantId);
+        await tx.prepare('DELETE FROM campaign_participants WHERE participant_id = ?').run(participantId);
+        await tx.prepare('DELETE FROM xp_ledger WHERE participant_id = ?').run(participantId);
+        await tx.prepare('DELETE FROM player_badges WHERE participant_id = ?').run(participantId);
         // submissions & idempotency_records cascade automatically from attempts(attempt_id)
-        tx.prepare('DELETE FROM attempts WHERE participant_id = ?').run(participantId);
-        tx.prepare('DELETE FROM participants WHERE participant_id = ?').run(participantId);
+        await tx.prepare('DELETE FROM attempts WHERE participant_id = ?').run(participantId);
+        await tx.prepare('DELETE FROM participants WHERE participant_id = ?').run(participantId);
 
-        recordAuditEvent({
+        await recordAuditEvent({
           db: tx,
           actorType: 'admin',
           actorId: req.adminAuth.admin.admin_id,
@@ -1094,7 +1114,7 @@ export function createOperatorRouter() {
     res.send(csv);
   });
 
-  router.post('/participants/import-csv', (req, res) => {
+  router.post('/participants/import-csv', async (req, res) => {
     const csvText = typeof req.body?.csv === 'string' ? req.body.csv : '';
     const mode = req.body?.mode === 'strict' ? 'strict' : 'skip_existing';
     if (!csvText.trim()) {
@@ -1102,7 +1122,7 @@ export function createOperatorRouter() {
     }
 
     const db = getDb();
-    const org = getDefaultOrganisation(db);
+    const org = await getDefaultOrganisation(db);
     if (!org) {
       return res.status(400).json({ error: 'Configure the organisation profile before importing.' });
     }
@@ -1165,8 +1185,8 @@ export function createOperatorRouter() {
     }
 
     try {
-      const summary = withTransaction((tx) => {
-        const existingRows = tx
+      const summary = await withTransaction(async (tx) => {
+        const existingRows = await tx
           .prepare('SELECT external_id FROM participants WHERE organisation_id = ?')
           .all(org.organisation_id);
         const existingSet = new Set(existingRows.map((r) => r.external_id));
@@ -1203,7 +1223,7 @@ export function createOperatorRouter() {
             skipped += 1;
             continue;
           }
-          insertStmt.run(
+          await insertStmt.run(
             `part_${crypto.randomUUID()}`,
             org.organisation_id,
             row.external_id,
@@ -1219,7 +1239,7 @@ export function createOperatorRouter() {
           created += 1;
         }
 
-        recordAuditEvent({
+        await recordAuditEvent({
           db: tx,
           actorType: 'admin',
           actorId: req.adminAuth.admin.admin_id,
@@ -1244,9 +1264,9 @@ export function createOperatorRouter() {
   });
 
   // --- Participant Invitations ---
-  router.post('/participants/:participantId/invitations', (req, res) => {
+  router.post('/participants/:participantId/invitations', async (req, res) => {
     const db = getDb();
-    const participant = db
+    const participant = await db
       .prepare('SELECT * FROM participants WHERE participant_id = ?')
       .get(req.params.participantId);
     if (!participant) return res.status(404).json({ error: 'Participant not found.' });
@@ -1263,33 +1283,34 @@ export function createOperatorRouter() {
     const expiresAt = new Date(now.getTime() + ttlDays * 24 * 60 * 60 * 1000).toISOString();
     const invitationId = `inv_${crypto.randomUUID()}`;
 
-    const inviteMeta = withTransaction((tx) => {
+    const inviteMeta = await withTransaction(async (tx) => {
       if (email && !participant.email) {
-        tx.prepare('UPDATE participants SET email = ?, updated_at = ? WHERE participant_id = ?').run(
-          email,
-          now.toISOString(),
-          participant.participant_id
-        );
+        await tx
+          .prepare('UPDATE participants SET email = ?, updated_at = ? WHERE participant_id = ?')
+          .run(email, now.toISOString(), participant.participant_id);
       }
 
       // Revoke any prior unconsumed invitations for this participant on reissue
-      const revoked = tx.prepare(
-        'UPDATE participant_invitations SET revoked_at = ? WHERE participant_id = ? AND consumed_at IS NULL AND revoked_at IS NULL'
-      ).run(now.toISOString(), participant.participant_id);
+      const revoked = await tx
+        .prepare(
+          'UPDATE participant_invitations SET revoked_at = ? WHERE participant_id = ? AND consumed_at IS NULL AND revoked_at IS NULL'
+        )
+        .run(now.toISOString(), participant.participant_id);
 
-      const priorTotal = Number(
-        tx
-          .prepare('SELECT COUNT(*) AS c FROM participant_invitations WHERE participant_id = ?')
-          .get(participant.participant_id)?.c || 0
-      );
+      const priorRow = await tx
+        .prepare('SELECT COUNT(*) AS c FROM participant_invitations WHERE participant_id = ?')
+        .get(participant.participant_id);
+      const priorTotal = Number(priorRow?.c || 0);
 
-      tx.prepare(
-        `INSERT INTO participant_invitations (
-          invitation_id, participant_id, token_hash, email_hash, expires_at, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?)`
-      ).run(invitationId, participant.participant_id, tokenHash, emailHash, expiresAt, now.toISOString());
+      await tx
+        .prepare(
+          `INSERT INTO participant_invitations (
+            invitation_id, participant_id, token_hash, email_hash, expires_at, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?)`
+        )
+        .run(invitationId, participant.participant_id, tokenHash, emailHash, expiresAt, now.toISOString());
 
-      recordAuditEvent({
+      await recordAuditEvent({
         db: tx,
         actorType: 'admin',
         actorId: req.adminAuth.admin.admin_id,
@@ -1322,9 +1343,9 @@ export function createOperatorRouter() {
     });
   });
 
-  router.get('/invitations', (req, res) => {
+  router.get('/invitations', async (req, res) => {
     const db = getDb();
-    const rows = db
+    const rows = await db
       .prepare(
         `SELECT i.invitation_id, i.participant_id, i.expires_at, i.created_at, i.consumed_at, i.revoked_at,
                 (i.email_hash IS NOT NULL) AS email_bound,
@@ -1338,17 +1359,17 @@ export function createOperatorRouter() {
     res.json({ invitations: rows });
   });
 
-  router.delete('/invitations/:invitationId', (req, res) => {
+  router.delete('/invitations/:invitationId', async (req, res) => {
     const db = getDb();
     const now = new Date().toISOString();
-    const r = db
+    const r = await db
       .prepare(
         'UPDATE participant_invitations SET revoked_at = ? WHERE invitation_id = ? AND consumed_at IS NULL AND revoked_at IS NULL'
       )
       .run(now, req.params.invitationId);
     if (r.changes === 0) return res.status(404).json({ error: 'Active invitation not found.' });
 
-    recordAuditEvent({
+    await recordAuditEvent({
       db,
       actorType: 'admin',
       actorId: req.adminAuth.admin.admin_id,
@@ -1359,15 +1380,15 @@ export function createOperatorRouter() {
     res.json({ ok: true });
   });
 
-  // --- Operator Mission Catalog (All 15+ Missions for Admins) ---
+  // --- Operator Mission Catalog (All 53 Missions for Admins) ---
   router.get('/missions', (_req, res) => {
     res.json({ missions: listPublicMissions() });
   });
 
   // --- Campaigns & Mission Assignment ---
-  router.get('/campaigns', (req, res) => {
+  router.get('/campaigns', async (req, res) => {
     const db = getDb();
-    const campaigns = db
+    const rawCampaigns = await db
       .prepare(
         `SELECT c.*,
           (SELECT COUNT(*) FROM campaign_missions cm WHERE cm.campaign_id = c.campaign_id) AS mission_count,
@@ -1378,12 +1399,19 @@ export function createOperatorRouter() {
          ORDER BY c.created_at DESC`
       )
       .all();
+    const campaigns = rawCampaigns.map((c) => ({
+      ...c,
+      mission_count: Number(c.mission_count || 0),
+      participant_count: Number(c.participant_count || 0),
+      assignment_count: Number(c.assignment_count || 0),
+      completed_assignments: Number(c.completed_assignments || 0),
+    }));
     res.json({ campaigns });
   });
 
-  router.post('/campaigns', (req, res) => {
+  router.post('/campaigns', async (req, res) => {
     const db = getDb();
-    const org = getDefaultOrganisation(db);
+    const org = await getDefaultOrganisation(db);
     if (!org) {
       return res.status(400).json({ error: 'Configure the organisation profile before creating a campaign.' });
     }
@@ -1429,30 +1457,32 @@ export function createOperatorRouter() {
     const campaignId = `camp_${crypto.randomUUID()}`;
 
     try {
-      withTransaction((tx) => {
-        tx.prepare(
-          `INSERT INTO campaigns (
-            campaign_id, organisation_id, name, description, status, timezone,
-            challenge_frequency, schedule_config_json,
-            release_weekday, release_hour, release_minute, start_date, end_date,
-            created_at, updated_at
-          ) VALUES (?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        ).run(
-          campaignId,
-          org.organisation_id,
-          name,
-          description,
-          timezone,
-          rawFreq,
-          scheduleConfigJson,
-          releaseWeekday,
-          releaseHour,
-          releaseMinute,
-          startDate,
-          endDate,
-          now,
-          now
-        );
+      await withTransaction(async (tx) => {
+        await tx
+          .prepare(
+            `INSERT INTO campaigns (
+              campaign_id, organisation_id, name, description, status, timezone,
+              challenge_frequency, schedule_config_json,
+              release_weekday, release_hour, release_minute, start_date, end_date,
+              created_at, updated_at
+            ) VALUES (?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .run(
+            campaignId,
+            org.organisation_id,
+            name,
+            description,
+            timezone,
+            rawFreq,
+            scheduleConfigJson,
+            releaseWeekday,
+            releaseHour,
+            releaseMinute,
+            startDate,
+            endDate,
+            now,
+            now
+          );
 
         let pos = 1;
         for (const mId of missionIds) {
@@ -1460,25 +1490,27 @@ export function createOperatorRouter() {
           if (!pkg) {
             throw Object.assign(new Error(`Unknown mission_id '${mId}'`), { statusCode: 400 });
           }
-          tx.prepare(
-            `INSERT INTO campaign_missions (cm_id, campaign_id, mission_id, mission_version, position, added_at)
-             VALUES (?, ?, ?, ?, ?, ?)`
-          ).run(`cm_${crypto.randomUUID()}`, campaignId, pkg.id, pkg.version, pos, now);
+          await tx
+            .prepare(
+              `INSERT INTO campaign_missions (cm_id, campaign_id, mission_id, mission_version, position, added_at)
+               VALUES (?, ?, ?, ?, ?, ?)`
+            )
+            .run(`cm_${crypto.randomUUID()}`, campaignId, pkg.id, pkg.version, pos, now);
           pos += 1;
         }
 
         // If participant_ids omitted or 'all', optionally leave empty or enroll provided list
         if (Array.isArray(participantIds)) {
           const addP = tx.prepare(
-            `INSERT OR IGNORE INTO campaign_participants (cp_id, campaign_id, participant_id, added_at)
-             VALUES (?, ?, ?, ?)`
+            `INSERT INTO campaign_participants (cp_id, campaign_id, participant_id, added_at)
+             VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`
           );
           for (const pid of participantIds) {
-            addP.run(`cp_${crypto.randomUUID()}`, campaignId, String(pid), now);
+            await addP.run(`cp_${crypto.randomUUID()}`, campaignId, String(pid), now);
           }
         }
 
-        recordAuditEvent({
+        await recordAuditEvent({
           db: tx,
           actorType: 'admin',
           actorId: req.adminAuth.admin.admin_id,
@@ -1489,7 +1521,7 @@ export function createOperatorRouter() {
         });
       });
 
-      const created = db.prepare('SELECT * FROM campaigns WHERE campaign_id = ?').get(campaignId);
+      const created = await db.prepare('SELECT * FROM campaigns WHERE campaign_id = ?').get(campaignId);
       return res.status(201).json({ campaign: created });
     } catch (err) {
       return res.status(err.statusCode || 500).json({ error: err.message });
@@ -1497,9 +1529,9 @@ export function createOperatorRouter() {
   });
 
   // --- Update Campaign Challenge Frequency & Timezone (Preserves Progress) ---
-  router.patch('/campaigns/:campaignId/schedule', (req, res) => {
+  router.patch('/campaigns/:campaignId/schedule', async (req, res) => {
     const db = getDb();
-    const campaign = db
+    const campaign = await db
       .prepare('SELECT * FROM campaigns WHERE campaign_id = ?')
       .get(req.params.campaignId);
     if (!campaign) return res.status(404).json({ error: 'Campaign not found.' });
@@ -1539,30 +1571,32 @@ export function createOperatorRouter() {
     const nowIso = nowDate.toISOString();
     let rescheduledAssignments = 0;
 
-    withTransaction((tx) => {
-      tx.prepare(
-        `UPDATE campaigns
-         SET challenge_frequency = ?, timezone = ?, schedule_config_json = ?,
-             release_weekday = ?, release_hour = ?, release_minute = ?, updated_at = ?
-         WHERE campaign_id = ?`
-      ).run(
-        rawFreq,
-        tz,
-        JSON.stringify(nextConfig),
-        nextConfig.release_weekday,
-        nextConfig.release_hour,
-        nextConfig.release_minute,
-        nowIso,
-        campaign.campaign_id
-      );
+    await withTransaction(async (tx) => {
+      await tx
+        .prepare(
+          `UPDATE campaigns
+           SET challenge_frequency = ?, timezone = ?, schedule_config_json = ?,
+               release_weekday = ?, release_hour = ?, release_minute = ?, updated_at = ?
+           WHERE campaign_id = ?`
+        )
+        .run(
+          rawFreq,
+          tz,
+          JSON.stringify(nextConfig),
+          nextConfig.release_weekday,
+          nextConfig.release_hour,
+          nextConfig.release_minute,
+          nowIso,
+          campaign.campaign_id
+        );
 
-      rescheduledAssignments = recalculateFutureAssignmentsForCampaign(tx, campaign.campaign_id, {
+      rescheduledAssignments = await recalculateFutureAssignmentsForCampaign(tx, campaign.campaign_id, {
         frequency: rawFreq,
         timeZone: tz,
         nowDate,
       });
 
-      recordAuditEvent({
+      await recordAuditEvent({
         db: tx,
         actorType: 'admin',
         actorId: req.adminAuth.admin.admin_id,
@@ -1578,7 +1612,9 @@ export function createOperatorRouter() {
       });
     });
 
-    const updated = db.prepare('SELECT * FROM campaigns WHERE campaign_id = ?').get(campaign.campaign_id);
+    const updated = await db
+      .prepare('SELECT * FROM campaigns WHERE campaign_id = ?')
+      .get(campaign.campaign_id);
     return res.json({
       campaign: updated,
       current_period: getPeriodBounds(nowDate, rawFreq, tz),
@@ -1586,17 +1622,17 @@ export function createOperatorRouter() {
     });
   });
 
-  router.get('/campaigns/:campaignId', (req, res) => {
+  router.get('/campaigns/:campaignId', async (req, res) => {
     const db = getDb();
-    const campaign = db
+    const campaign = await db
       .prepare('SELECT * FROM campaigns WHERE campaign_id = ?')
       .get(req.params.campaignId);
     if (!campaign) return res.status(404).json({ error: 'Campaign not found.' });
 
-    const missions = db
+    const missions = await db
       .prepare('SELECT * FROM campaign_missions WHERE campaign_id = ? ORDER BY position ASC')
       .all(campaign.campaign_id);
-    const participants = db
+    const participants = await db
       .prepare(
         `SELECT cp.cp_id, cp.added_at, p.participant_id, p.external_id, p.full_name,
                 p.display_alias, p.department, p.business_unit, p.status
@@ -1610,9 +1646,9 @@ export function createOperatorRouter() {
     res.json({ campaign, missions, participants });
   });
 
-  router.put('/campaigns/:campaignId/missions', (req, res) => {
+  router.put('/campaigns/:campaignId/missions', async (req, res) => {
     const db = getDb();
-    const campaign = db
+    const campaign = await db
       .prepare('SELECT * FROM campaigns WHERE campaign_id = ?')
       .get(req.params.campaignId);
     if (!campaign) return res.status(404).json({ error: 'Campaign not found.' });
@@ -1623,16 +1659,18 @@ export function createOperatorRouter() {
     const missionIds = Array.isArray(req.body?.mission_ids) ? req.body.mission_ids : [];
     const now = new Date().toISOString();
     try {
-      withTransaction((tx) => {
-        tx.prepare('DELETE FROM campaign_missions WHERE campaign_id = ?').run(campaign.campaign_id);
+      await withTransaction(async (tx) => {
+        await tx.prepare('DELETE FROM campaign_missions WHERE campaign_id = ?').run(campaign.campaign_id);
         let pos = 1;
         for (const mId of missionIds) {
           const pkg = getMissionPackage(String(mId));
           if (!pkg) throw Object.assign(new Error(`Unknown mission '${mId}'`), { statusCode: 400 });
-          tx.prepare(
-            `INSERT INTO campaign_missions (cm_id, campaign_id, mission_id, mission_version, position, added_at)
-             VALUES (?, ?, ?, ?, ?, ?)`
-          ).run(`cm_${crypto.randomUUID()}`, campaign.campaign_id, pkg.id, pkg.version, pos, now);
+          await tx
+            .prepare(
+              `INSERT INTO campaign_missions (cm_id, campaign_id, mission_id, mission_version, position, added_at)
+               VALUES (?, ?, ?, ?, ?, ?)`
+            )
+            .run(`cm_${crypto.randomUUID()}`, campaign.campaign_id, pkg.id, pkg.version, pos, now);
           pos += 1;
         }
       });
@@ -1642,9 +1680,9 @@ export function createOperatorRouter() {
     }
   });
 
-  router.put('/campaigns/:campaignId/participants', (req, res) => {
+  router.put('/campaigns/:campaignId/participants', async (req, res) => {
     const db = getDb();
-    const campaign = db
+    const campaign = await db
       .prepare('SELECT * FROM campaigns WHERE campaign_id = ?')
       .get(req.params.campaignId);
     if (!campaign) return res.status(404).json({ error: 'Campaign not found.' });
@@ -1657,15 +1695,15 @@ export function createOperatorRouter() {
     const nowDate = new Date();
     const now = nowDate.toISOString();
 
-    withTransaction((tx) => {
+    await withTransaction(async (tx) => {
       const targetParticipants = enrollAllActive
-        ? tx
+        ? await tx
             .prepare(
               "SELECT participant_id, department, business_unit FROM participants WHERE organisation_id = ? AND status = 'active'"
             )
             .all(campaign.organisation_id)
         : participantIds.length > 0
-        ? tx
+        ? await tx
             .prepare(
               `SELECT participant_id, department, business_unit
                FROM participants
@@ -1678,58 +1716,60 @@ export function createOperatorRouter() {
 
       // Re-enroll previously removed participants or insert new ones
       for (const p of targetParticipants) {
-        const existingRow = tx
+        const existingRow = await tx
           .prepare(
             'SELECT cp_id, removed_at FROM campaign_participants WHERE campaign_id = ? AND participant_id = ?'
           )
           .get(campaign.campaign_id, p.participant_id);
         if (existingRow) {
           if (existingRow.removed_at) {
-            tx.prepare(
-              'UPDATE campaign_participants SET removed_at = NULL, added_at = ? WHERE cp_id = ?'
-            ).run(now, existingRow.cp_id);
+            await tx
+              .prepare('UPDATE campaign_participants SET removed_at = NULL, added_at = ? WHERE cp_id = ?')
+              .run(now, existingRow.cp_id);
           }
         } else {
-          tx.prepare(
-            'INSERT INTO campaign_participants (cp_id, campaign_id, participant_id, added_at) VALUES (?, ?, ?, ?)'
-          ).run(`cp_${crypto.randomUUID()}`, campaign.campaign_id, p.participant_id, now);
+          await tx
+            .prepare(
+              'INSERT INTO campaign_participants (cp_id, campaign_id, participant_id, added_at) VALUES (?, ?, ?, ?)'
+            )
+            .run(`cp_${crypto.randomUUID()}`, campaign.campaign_id, p.participant_id, now);
         }
       }
 
       // Soft-remove deselected participants when replacing the roster
       if (replaceExisting) {
-        const currentRows = tx
+        const currentRows = await tx
           .prepare(
             'SELECT cp_id, participant_id FROM campaign_participants WHERE campaign_id = ? AND removed_at IS NULL'
           )
           .all(campaign.campaign_id);
         for (const row of currentRows) {
           if (!targetIds.has(row.participant_id)) {
-            tx.prepare('UPDATE campaign_participants SET removed_at = ? WHERE cp_id = ?').run(
-              now,
-              row.cp_id
-            );
+            await tx
+              .prepare('UPDATE campaign_participants SET removed_at = ? WHERE cp_id = ?')
+              .run(now, row.cp_id);
           }
         }
       }
 
       // If campaign is already active, immediately create timezone-aware mission assignments for newly enrolled participants
       if (campaign.status === 'active' && targetParticipants.length > 0) {
-        const missions = tx
+        const missions = await tx
           .prepare('SELECT * FROM campaign_missions WHERE campaign_id = ? ORDER BY position ASC')
           .all(campaign.campaign_id);
-        const orgRow = getDefaultOrganisation(tx);
+        const orgRow = await getDefaultOrganisation(tx);
         const freq = normalizeFrequency(campaign.challenge_frequency || orgRow?.challenge_frequency, 'weekly');
         const tz = normalizeTimeZone(campaign.timezone || orgRow?.timezone, 'UTC');
         const insertAssign = tx.prepare(
-          `INSERT OR IGNORE INTO mission_assignments (
+          `INSERT INTO mission_assignments (
             assignment_id, campaign_id, participant_id, mission_id, mission_version, position,
             status, scheduled_release_at, released_at, due_at, period_key,
             participant_dept_snapshot, participant_bu_snapshot, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT DO NOTHING`
         );
         for (const p of targetParticipants) {
-          const existingAssignments = tx
+          const existingAssignments = await tx
             .prepare(
               'SELECT mission_id, period_key FROM mission_assignments WHERE campaign_id = ? AND participant_id = ?'
             )
@@ -1754,7 +1794,7 @@ export function createOperatorRouter() {
           for (let idx = 0; idx < missingMissions.length; idx += 1) {
             const m = missingMissions[idx];
             const slot = slots[idx];
-            insertAssign.run(
+            await insertAssign.run(
               `asgn_${crypto.randomUUID()}`,
               campaign.campaign_id,
               p.participant_id,
@@ -1775,7 +1815,7 @@ export function createOperatorRouter() {
         }
       }
 
-      recordAuditEvent({
+      await recordAuditEvent({
         db: tx,
         actorType: 'admin',
         actorId: req.adminAuth.admin.admin_id,
@@ -1786,15 +1826,14 @@ export function createOperatorRouter() {
       });
     });
 
-    const count = Number(
-      db
-        .prepare('SELECT COUNT(*) AS c FROM campaign_participants WHERE campaign_id = ? AND removed_at IS NULL')
-        .get(campaign.campaign_id)?.c || 0
-    );
+    const countRow = await db
+      .prepare('SELECT COUNT(*) AS c FROM campaign_participants WHERE campaign_id = ? AND removed_at IS NULL')
+      .get(campaign.campaign_id);
+    const count = Number(countRow?.c || 0);
     res.json({ ok: true, enrolled_count: count });
   });
 
-  router.post('/campaigns/:campaignId/transition', (req, res) => {
+  router.post('/campaigns/:campaignId/transition', async (req, res) => {
     const action = String(req.body?.action || '').toLowerCase();
     const allowedTransitions = {
       launch: { from: ['draft'], to: 'active', col: 'launched_at' },
@@ -1810,8 +1849,8 @@ export function createOperatorRouter() {
     }
 
     try {
-      const updated = withTransaction((tx) => {
-        const campaign = tx
+      const updated = await withTransaction(async (tx) => {
+        const campaign = await tx
           .prepare('SELECT * FROM campaigns WHERE campaign_id = ?')
           .get(req.params.campaignId);
         if (!campaign) throw Object.assign(new Error('Campaign not found.'), { statusCode: 404 });
@@ -1826,7 +1865,7 @@ export function createOperatorRouter() {
         const nowIso = now.toISOString();
 
         if (action === 'launch') {
-          const missions = tx
+          const missions = await tx
             .prepare('SELECT * FROM campaign_missions WHERE campaign_id = ? ORDER BY position ASC')
             .all(campaign.campaign_id);
           if (missions.length === 0) {
@@ -1835,7 +1874,7 @@ export function createOperatorRouter() {
             });
           }
 
-          let participants = tx
+          let participants = await tx
             .prepare(
               `SELECT p.participant_id, p.department, p.business_unit
                FROM campaign_participants cp
@@ -1846,30 +1885,31 @@ export function createOperatorRouter() {
 
           // Auto-enroll all active org participants if none were explicitly selected yet
           if (participants.length === 0) {
-            const activeOrgParticipants = tx
+            const activeOrgParticipants = await tx
               .prepare(
                 "SELECT participant_id, department, business_unit FROM participants WHERE organisation_id = ? AND status = 'active'"
               )
               .all(campaign.organisation_id);
             const enrollStmt = tx.prepare(
-              'INSERT OR IGNORE INTO campaign_participants (cp_id, campaign_id, participant_id, added_at) VALUES (?, ?, ?, ?)'
+              'INSERT INTO campaign_participants (cp_id, campaign_id, participant_id, added_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING'
             );
             for (const p of activeOrgParticipants) {
-              enrollStmt.run(`cp_${crypto.randomUUID()}`, campaign.campaign_id, p.participant_id, nowIso);
+              await enrollStmt.run(`cp_${crypto.randomUUID()}`, campaign.campaign_id, p.participant_id, nowIso);
             }
             participants = activeOrgParticipants;
           }
 
-          const orgRow = getDefaultOrganisation(tx);
+          const orgRow = await getDefaultOrganisation(tx);
           const freq = normalizeFrequency(campaign.challenge_frequency || orgRow?.challenge_frequency, 'weekly');
           const tz = normalizeTimeZone(campaign.timezone || orgRow?.timezone, 'UTC');
 
           const insertAssign = tx.prepare(
-            `INSERT OR IGNORE INTO mission_assignments (
+            `INSERT INTO mission_assignments (
               assignment_id, campaign_id, participant_id, mission_id, mission_version, position,
               status, scheduled_release_at, released_at, due_at, period_key,
               participant_dept_snapshot, participant_bu_snapshot, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT DO NOTHING`
           );
 
           for (const p of participants) {
@@ -1886,7 +1926,7 @@ export function createOperatorRouter() {
               const m = missions[idx];
               const slot = slots[idx];
 
-              insertAssign.run(
+              await insertAssign.run(
                 `asgn_${crypto.randomUUID()}`,
                 campaign.campaign_id,
                 p.participant_id,
@@ -1907,11 +1947,11 @@ export function createOperatorRouter() {
           }
         }
 
-        tx.prepare(
-          `UPDATE campaigns SET status = ?, ${rule.col} = ?, updated_at = ? WHERE campaign_id = ?`
-        ).run(rule.to, nowIso, nowIso, campaign.campaign_id);
+        await tx
+          .prepare(`UPDATE campaigns SET status = ?, ${rule.col} = ?, updated_at = ? WHERE campaign_id = ?`)
+          .run(rule.to, nowIso, nowIso, campaign.campaign_id);
 
-        recordAuditEvent({
+        await recordAuditEvent({
           db: tx,
           actorType: 'admin',
           actorId: req.adminAuth.admin.admin_id,
@@ -1931,11 +1971,11 @@ export function createOperatorRouter() {
   });
 
   // --- Campaign Analytics & Reconciled CSV Export ---
-  function computeCampaignAnalytics(db, campaignId) {
-    const campaign = db.prepare('SELECT * FROM campaigns WHERE campaign_id = ?').get(campaignId);
+  async function computeCampaignAnalytics(db, campaignId) {
+    const campaign = await db.prepare('SELECT * FROM campaigns WHERE campaign_id = ?').get(campaignId);
     if (!campaign) return null;
 
-    const assignments = db
+    const assignments = await db
       .prepare(
         `SELECT ma.*, p.external_id, p.full_name, p.display_alias,
                 a.status AS attempt_status, a.normalized_score, a.raw_score, a.completed_at AS attempt_completed_at,
@@ -2034,9 +2074,9 @@ export function createOperatorRouter() {
     };
   }
 
-  router.get('/campaigns/:campaignId/analytics', (req, res) => {
+  router.get('/campaigns/:campaignId/analytics', async (req, res) => {
     const db = getDb();
-    const report = computeCampaignAnalytics(db, req.params.campaignId);
+    const report = await computeCampaignAnalytics(db, req.params.campaignId);
     if (!report) return res.status(404).json({ error: 'Campaign not found.' });
     res.json({
       campaign: report.campaign,
@@ -2046,12 +2086,12 @@ export function createOperatorRouter() {
     });
   });
 
-  router.get('/campaigns/:campaignId/export.csv', (req, res) => {
+  router.get('/campaigns/:campaignId/export.csv', async (req, res) => {
     const db = getDb();
-    const report = computeCampaignAnalytics(db, req.params.campaignId);
+    const report = await computeCampaignAnalytics(db, req.params.campaignId);
     if (!report) return res.status(404).json({ error: 'Campaign not found.' });
 
-    recordAuditEvent({
+    await recordAuditEvent({
       db,
       actorType: 'admin',
       actorId: req.adminAuth.admin.admin_id,
@@ -2095,8 +2135,8 @@ export function createOperatorRouter() {
   });
 
   // --- Audit Log & Integrity Check ---
-  router.get('/audit-events', (req, res) => {
-    const data = listAuditEvents({
+  router.get('/audit-events', async (req, res) => {
+    const data = await listAuditEvents({
       limit: Number(req.query.limit) || 100,
       offset: Number(req.query.offset) || 0,
       action: req.query.action ? String(req.query.action) : null,
@@ -2105,20 +2145,20 @@ export function createOperatorRouter() {
     res.json(data);
   });
 
-  router.get('/audit-events/verify', (_req, res) => {
-    res.json(verifyAuditChain());
+  router.get('/audit-events/verify', async (_req, res) => {
+    res.json(await verifyAuditChain());
   });
 
   // --- Retention Policies ---
-  router.get('/retention-policies', (_req, res) => {
+  router.get('/retention-policies', async (_req, res) => {
     const db = getDb();
-    const policies = db.prepare('SELECT * FROM retention_policies ORDER BY data_class ASC').all();
+    const policies = await db.prepare('SELECT * FROM retention_policies ORDER BY data_class ASC').all();
     res.json({ policies });
   });
 
-  router.patch('/retention-policies/:policyId', (req, res) => {
+  router.patch('/retention-policies/:policyId', async (req, res) => {
     const db = getDb();
-    const existing = db
+    const existing = await db
       .prepare('SELECT * FROM retention_policies WHERE policy_id = ?')
       .get(req.params.policyId);
     if (!existing) return res.status(404).json({ error: 'Retention policy not found.' });
@@ -2134,11 +2174,11 @@ export function createOperatorRouter() {
       req.body?.policy_note !== undefined ? String(req.body.policy_note || '') : existing.policy_note;
     const now = new Date().toISOString();
 
-    db.prepare(
-      'UPDATE retention_policies SET retention_days = ?, policy_note = ?, updated_at = ? WHERE policy_id = ?'
-    ).run(retentionDays, policyNote, now, existing.policy_id);
+    await db
+      .prepare('UPDATE retention_policies SET retention_days = ?, policy_note = ?, updated_at = ? WHERE policy_id = ?')
+      .run(retentionDays, policyNote, now, existing.policy_id);
 
-    recordAuditEvent({
+    await recordAuditEvent({
       db,
       actorType: 'admin',
       actorId: req.adminAuth.admin.admin_id,
@@ -2149,20 +2189,20 @@ export function createOperatorRouter() {
     });
 
     res.json({
-      policy: db.prepare('SELECT * FROM retention_policies WHERE policy_id = ?').get(existing.policy_id),
+      policy: await db.prepare('SELECT * FROM retention_policies WHERE policy_id = ?').get(existing.policy_id),
     });
   });
 
-  // --- Online SQLite Backups ---
+  // --- Online PostgreSQL Backups ---
   router.get('/backups', (_req, res) => {
     res.json({ backups: listBackups() });
   });
 
-  router.post('/backups', (req, res) => {
+  router.post('/backups', async (req, res) => {
     try {
       const label = req.body?.label ? String(req.body.label) : 'admin';
-      const backup = createOnlineBackup(label);
-      recordAuditEvent({
+      const backup = await createOnlineBackup(label);
+      await recordAuditEvent({
         actorType: 'admin',
         actorId: req.adminAuth.admin.admin_id,
         action: 'backup.created',
@@ -2217,26 +2257,26 @@ export function createOperatorRouter() {
     return `${utc.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
   }
 
-  function buildEcosystemBenchmarks(db) {
+  async function buildEcosystemBenchmarks(db) {
     const catalog = listPublicMissions();
     const missionMap = new Map(catalog.map((m) => [m.id, m]));
 
-    const orgsActive = Number(
+    const [
+      orgsActiveRow,
+      totalOrgsRow,
+      activeParticipantsRow,
+      claimedParticipantsRow,
+      totalCampaignsRow,
+      totalAssignmentsRow,
+      completedAssignmentsRow,
+      completedAttempts,
+      orgAssignRows,
+    ] = await Promise.all([
       db
-        .prepare(
-          `SELECT COUNT(DISTINCT organisation_id) AS c
-           FROM participants
-           WHERE status = 'active'`
-        )
-        .get()?.c || 0
-    );
-    const totalOrgs = Number(
-      db.prepare('SELECT COUNT(*) AS c FROM organisations').get()?.c || 0
-    );
-    const activeParticipants = Number(
-      db.prepare("SELECT COUNT(*) AS c FROM participants WHERE status = 'active'").get()?.c || 0
-    );
-    const claimedParticipants = Number(
+        .prepare("SELECT COUNT(DISTINCT organisation_id) AS c FROM participants WHERE status = 'active'")
+        .get(),
+      db.prepare('SELECT COUNT(*) AS c FROM organisations').get(),
+      db.prepare("SELECT COUNT(*) AS c FROM participants WHERE status = 'active'").get(),
       db
         .prepare(
           `SELECT COUNT(DISTINCT p.participant_id) AS c
@@ -2244,29 +2284,38 @@ export function createOperatorRouter() {
            JOIN participant_identities pi ON pi.participant_id = p.participant_id
            WHERE p.status = 'active'`
         )
-        .get()?.c || 0
-    );
-    const totalCampaigns = Number(
-      db.prepare("SELECT COUNT(*) AS c FROM campaigns WHERE status != 'archived'").get()?.c || 0
-    );
-    const totalAssignments = Number(
-      db.prepare('SELECT COUNT(*) AS c FROM mission_assignments').get()?.c || 0
-    );
-    const completedAssignments = Number(
+        .get(),
+      db.prepare("SELECT COUNT(*) AS c FROM campaigns WHERE status != 'archived'").get(),
+      db.prepare('SELECT COUNT(*) AS c FROM mission_assignments').get(),
+      db.prepare("SELECT COUNT(*) AS c FROM mission_assignments WHERE status = 'completed'").get(),
       db
-        .prepare("SELECT COUNT(*) AS c FROM mission_assignments WHERE status = 'completed'")
-        .get()?.c || 0
-    );
+        .prepare(
+          `SELECT a.mission_id, a.normalized_score, a.created_at, a.completed_at,
+                  p.organisation_id, p.department
+           FROM attempts a
+           LEFT JOIN participants p ON p.participant_id = a.participant_id
+           WHERE a.status = 'completed' AND COALESCE(a.mode, 'official') = 'official'`
+        )
+        .all(),
+      db
+        .prepare(
+          `SELECT c.organisation_id,
+                  COUNT(*) AS total_a,
+                  SUM(CASE WHEN ma.status = 'completed' THEN 1 ELSE 0 END) AS done_a
+           FROM mission_assignments ma
+           JOIN campaigns c ON c.campaign_id = ma.campaign_id
+           GROUP BY c.organisation_id`
+        )
+        .all(),
+    ]);
 
-    const completedAttempts = db
-      .prepare(
-        `SELECT a.mission_id, a.normalized_score, a.created_at, a.completed_at,
-                p.organisation_id, p.department
-         FROM attempts a
-         LEFT JOIN participants p ON p.participant_id = a.participant_id
-         WHERE a.status = 'completed' AND COALESCE(a.mode, 'official') = 'official'`
-      )
-      .all();
+    const orgsActive = Number(orgsActiveRow?.c || 0);
+    const totalOrgs = Number(totalOrgsRow?.c || 0);
+    const activeParticipants = Number(activeParticipantsRow?.c || 0);
+    const claimedParticipants = Number(claimedParticipantsRow?.c || 0);
+    const totalCampaigns = Number(totalCampaignsRow?.c || 0);
+    const totalAssignments = Number(totalAssignmentsRow?.c || 0);
+    const completedAssignments = Number(completedAssignmentsRow?.c || 0);
 
     const scores = completedAttempts
       .map((a) => Number(a.normalized_score || 0))
@@ -2322,16 +2371,6 @@ export function createOperatorRouter() {
       .map((v) => v.sum / v.count)
       .sort((x, y) => x - y);
 
-    const orgAssignRows = db
-      .prepare(
-        `SELECT c.organisation_id,
-                COUNT(*) AS total_a,
-                SUM(CASE WHEN ma.status = 'completed' THEN 1 ELSE 0 END) AS done_a
-         FROM mission_assignments ma
-         JOIN campaigns c ON c.campaign_id = ma.campaign_id
-         GROUP BY c.organisation_id`
-      )
-      .all();
     const orgCompletionRates = orgAssignRows
       .filter((r) => Number(r.total_a || 0) > 0)
       .map((r) => (Number(r.done_a || 0) / Number(r.total_a)) * 100)
@@ -2467,14 +2506,14 @@ export function createOperatorRouter() {
   }
 
   // Strictly anonymized cross-organisation ecosystem benchmarks (Platform Admin only)
-  router.get('/ecosystem-benchmarks', (_req, res) => {
+  router.get('/ecosystem-benchmarks', async (_req, res) => {
     const db = getDb();
-    res.json(buildEcosystemBenchmarks(db));
+    res.json(await buildEcosystemBenchmarks(db));
   });
 
-  router.get('/ecosystem-benchmarks/export.csv', (_req, res) => {
+  router.get('/ecosystem-benchmarks/export.csv', async (_req, res) => {
     const db = getDb();
-    const report = buildEcosystemBenchmarks(db);
+    const report = await buildEcosystemBenchmarks(db);
     const rows = [
       {
         section: 'SUMMARY',
@@ -2555,9 +2594,9 @@ function renderOidcResultPage({ success, error = null }) {
 }
 
 export function createPlayerRouter() {
-  const router = express.Router();
+  const router = wrapAsyncRouter(express.Router());
 
-  function prepareGoogleOidcStart(req, res, inviteTokenRaw) {
+  async function prepareGoogleOidcStart(req, res, inviteTokenRaw) {
     const clientId = process.env.BAITQUEST_OIDC_GOOGLE_CLIENT_ID?.trim();
     const clientSecret = process.env.BAITQUEST_OIDC_GOOGLE_CLIENT_SECRET?.trim();
     if (!clientId || !clientSecret) {
@@ -2572,7 +2611,7 @@ export function createPlayerRouter() {
 
     if (inviteToken) {
       const tokenHash = sha256Hex(inviteToken);
-      const inv = db
+      const inv = await db
         .prepare(
           `SELECT i.invitation_id, i.expires_at, i.consumed_at, i.revoked_at, p.status AS participant_status
            FROM participant_invitations i
@@ -2602,11 +2641,13 @@ export function createPlayerRouter() {
     const txId = `oidc_${crypto.randomUUID()}`;
 
     // Store browser-bound hash in redirect_back field to bind CSRF state to this browser
-    db.prepare(
-      `INSERT INTO oidc_transactions (
-        transaction_id, state, nonce, invitation_token_hash, redirect_back, created_at, expires_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?)`
-    ).run(txId, state, nonce, invitationTokenHash, sha256Hex(browserNonce), now.toISOString(), expiresAt);
+    await db
+      .prepare(
+        `INSERT INTO oidc_transactions (
+          transaction_id, state, nonce, invitation_token_hash, redirect_back, created_at, expires_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(txId, state, nonce, invitationTokenHash, sha256Hex(browserNonce), now.toISOString(), expiresAt);
 
     const isHttps = isHttpsRequest(req);
     res.cookie(OIDC_STATE_COOKIE, browserNonce, {
@@ -2640,10 +2681,10 @@ export function createPlayerRouter() {
   }
 
   // First-party top-level GET redirect start (ensures browser sets SameSite=Lax cookie reliably)
-  router.get('/oidc/google/start', (req, res) => {
+  router.get('/oidc/google/start', async (req, res) => {
     try {
       const inviteToken = typeof req.query.invite_token === 'string' ? req.query.invite_token : '';
-      const { authorizeUrl } = prepareGoogleOidcStart(req, res, inviteToken);
+      const { authorizeUrl } = await prepareGoogleOidcStart(req, res, inviteToken);
       return res.redirect(302, authorizeUrl);
     } catch (err) {
       return redirectOidcError(res, err.message);
@@ -2651,10 +2692,10 @@ export function createPlayerRouter() {
   });
 
   // Start Google OIDC flow via JSON API (for programmatic callers)
-  router.post('/oidc/google/start', (req, res) => {
+  router.post('/oidc/google/start', async (req, res) => {
     try {
       const inviteToken = req.body?.invite_token ? String(req.body.invite_token) : '';
-      const { authorizeUrl, redirectUri } = prepareGoogleOidcStart(req, res, inviteToken);
+      const { authorizeUrl, redirectUri } = await prepareGoogleOidcStart(req, res, inviteToken);
       return res.json({
         url: authorizeUrl,
         auth_url: authorizeUrl,
@@ -2694,7 +2735,7 @@ export function createPlayerRouter() {
     }
 
     const db = getDb();
-    const txRow = db.prepare('SELECT * FROM oidc_transactions WHERE state = ?').get(state);
+    const txRow = await db.prepare('SELECT * FROM oidc_transactions WHERE state = ?').get(state);
     if (
       !txRow ||
       txRow.consumed_at ||
@@ -2713,7 +2754,7 @@ export function createPlayerRouter() {
     }
 
     // Consume transaction immediately to prevent replay
-    const consumeTx = db
+    const consumeTx = await db
       .prepare('UPDATE oidc_transactions SET consumed_at = ? WHERE transaction_id = ? AND consumed_at IS NULL')
       .run(new Date().toISOString(), txRow.transaction_id);
     if (consumeTx.changes === 0) {
@@ -2754,10 +2795,10 @@ export function createPlayerRouter() {
       const verifiedEmail = String(claims.email).trim().toLowerCase();
       const canonicalIssuer = 'https://accounts.google.com';
 
-      const session = withTransaction((tx) => {
+      const session = await withTransaction(async (tx) => {
         const now = new Date().toISOString();
 
-        const claimInvitationRow = (inv) => {
+        const claimInvitationRow = async (inv) => {
           if (
             !inv ||
             inv.consumed_at ||
@@ -2770,7 +2811,7 @@ export function createPlayerRouter() {
 
           // Enforce email binding if present
           if (inv.email_hash && sha256Hex(verifiedEmail) !== inv.email_hash) {
-            recordAuditEvent({
+            await recordAuditEvent({
               db: tx,
               actorType: 'anonymous',
               actorId: 'oidc_claim',
@@ -2802,7 +2843,7 @@ export function createPlayerRouter() {
           }
 
           // Prevent hijacking an existing identity link
-          const existingSub = tx
+          const existingSub = await tx
             .prepare('SELECT participant_id FROM participant_identities WHERE provider = ? AND issuer = ? AND subject = ?')
             .get('google', canonicalIssuer, verifiedSub);
           if (existingSub && existingSub.participant_id !== inv.participant_id) {
@@ -2812,7 +2853,7 @@ export function createPlayerRouter() {
             );
           }
 
-          const consumeInv = tx
+          const consumeInv = await tx
             .prepare('UPDATE participant_invitations SET consumed_at = ? WHERE invitation_id = ? AND consumed_at IS NULL')
             .run(now, inv.invitation_id);
           if (consumeInv.changes === 0) {
@@ -2820,24 +2861,28 @@ export function createPlayerRouter() {
           }
 
           if (!existingSub) {
-            tx.prepare(
-              `INSERT INTO participant_identities (
-                identity_id, participant_id, provider, issuer, subject, email, created_at, last_authenticated_at
-              ) VALUES (?, ?, 'google', ?, ?, ?, ?, ?)`
-            ).run(`id_${crypto.randomUUID()}`, inv.participant_id, canonicalIssuer, verifiedSub, verifiedEmail, now, now);
+            await tx
+              .prepare(
+                `INSERT INTO participant_identities (
+                  identity_id, participant_id, provider, issuer, subject, email, created_at, last_authenticated_at
+                ) VALUES (?, ?, 'google', ?, ?, ?, ?, ?)`
+              )
+              .run(`id_${crypto.randomUUID()}`, inv.participant_id, canonicalIssuer, verifiedSub, verifiedEmail, now, now);
           } else {
-            tx.prepare(
-              `UPDATE participant_identities
-               SET last_authenticated_at = ?, email = ?
-               WHERE participant_id = ? AND provider = 'google' AND issuer = ? AND subject = ?`
-            ).run(now, verifiedEmail, inv.participant_id, canonicalIssuer, verifiedSub);
+            await tx
+              .prepare(
+                `UPDATE participant_identities
+                 SET last_authenticated_at = ?, email = ?
+                 WHERE participant_id = ? AND provider = 'google' AND issuer = ? AND subject = ?`
+              )
+              .run(now, verifiedEmail, inv.participant_id, canonicalIssuer, verifiedSub);
           }
 
-          tx.prepare(
-            "UPDATE participants SET email = COALESCE(NULLIF(email, ''), ?), updated_at = ? WHERE participant_id = ?"
-          ).run(verifiedEmail, now, inv.participant_id);
+          await tx
+            .prepare("UPDATE participants SET email = COALESCE(NULLIF(email, ''), ?), updated_at = ? WHERE participant_id = ?")
+            .run(verifiedEmail, now, inv.participant_id);
 
-          recordAuditEvent({
+          await recordAuditEvent({
             db: tx,
             actorType: 'participant',
             actorId: inv.participant_id,
@@ -2852,7 +2897,7 @@ export function createPlayerRouter() {
 
         if (txRow.invitation_token_hash === 'SIGNIN') {
           // 1. Returning sign-in: match existing provider + issuer + subject
-          const identity = tx
+          const identity = await tx
             .prepare(
               `SELECT pi.identity_id, pi.participant_id, p.status AS participant_status
                FROM participant_identities pi
@@ -2869,17 +2914,15 @@ export function createPlayerRouter() {
               );
             }
 
-            tx.prepare('UPDATE participant_identities SET last_authenticated_at = ?, email = ? WHERE identity_id = ?').run(
-              now,
-              verifiedEmail,
-              identity.identity_id
-            );
+            await tx
+              .prepare('UPDATE participant_identities SET last_authenticated_at = ?, email = ? WHERE identity_id = ?')
+              .run(now, verifiedEmail, identity.identity_id);
 
-            tx.prepare(
-              "UPDATE participants SET email = COALESCE(NULLIF(email, ''), ?), updated_at = ? WHERE participant_id = ?"
-            ).run(verifiedEmail, now, identity.participant_id);
+            await tx
+              .prepare("UPDATE participants SET email = COALESCE(NULLIF(email, ''), ?), updated_at = ? WHERE participant_id = ?")
+              .run(verifiedEmail, now, identity.participant_id);
 
-            recordAuditEvent({
+            await recordAuditEvent({
               db: tx,
               actorType: 'participant',
               actorId: identity.participant_id,
@@ -2893,7 +2936,7 @@ export function createPlayerRouter() {
           }
 
           // 2. Fallback: if an admin already issued an active email-bound invite for this verified Google email, claim it automatically
-          const pendingEmailInvite = tx
+          const pendingEmailInvite = await tx
             .prepare(
               `SELECT i.*, p.status AS participant_status, p.organisation_id, o.domain_whitelist
                FROM participant_invitations i
@@ -2917,7 +2960,7 @@ export function createPlayerRouter() {
         }
 
         // Explicit invitation claim via verified Google OIDC
-        const inv = tx
+        const inv = await tx
           .prepare(
             `SELECT i.*, p.status AS participant_status, p.organisation_id, o.domain_whitelist
              FROM participant_invitations i
@@ -2938,11 +2981,11 @@ export function createPlayerRouter() {
   });
 
   // Preview a participant invitation link
-  router.get('/invitations/preview', (req, res) => {
+  router.get('/invitations/preview', async (req, res) => {
     const token = String(req.query?.token || '');
     if (!token) return res.status(400).json({ error: 'Invitation token required.' });
     const db = getDb();
-    const inv = db
+    const inv = await db
       .prepare(
         `SELECT i.invitation_id, i.expires_at, i.consumed_at, i.revoked_at,
                 (i.email_hash IS NOT NULL) AS email_required,
@@ -2982,14 +3025,14 @@ export function createPlayerRouter() {
   });
 
   // Claim a participant invitation (single-use atomic consumption)
-  router.post('/invitations/claim', (req, res) => {
+  router.post('/invitations/claim', async (req, res) => {
     const token = String(req.body?.invite_token || '');
     const email = req.body?.email ? String(req.body.email).trim().toLowerCase() : null;
     if (!token) return res.status(400).json({ error: 'Invitation token required.' });
 
     try {
-      const result = withTransaction((tx) => {
-        const inv = tx
+      const result = await withTransaction(async (tx) => {
+        const inv = await tx
           .prepare(
             `SELECT i.*, p.status AS participant_status, p.organisation_id, p.external_id, p.full_name, p.display_alias, p.department
              FROM participant_invitations i
@@ -3012,7 +3055,7 @@ export function createPlayerRouter() {
 
         if (inv.email_hash) {
           if (!email || sha256Hex(email) !== inv.email_hash) {
-            recordAuditEvent({
+            await recordAuditEvent({
               db: tx,
               actorType: 'anonymous',
               actorId: 'invitation_claim',
@@ -3030,7 +3073,7 @@ export function createPlayerRouter() {
         }
 
         const now = new Date().toISOString();
-        const consume = tx
+        const consume = await tx
           .prepare(
             'UPDATE participant_invitations SET consumed_at = ? WHERE invitation_id = ? AND consumed_at IS NULL'
           )
@@ -3040,30 +3083,33 @@ export function createPlayerRouter() {
         }
 
         // Record provider-neutral identity binding
-        tx.prepare(
-          `INSERT OR IGNORE INTO participant_identities (
-            identity_id, participant_id, provider, issuer, subject, email, created_at, last_authenticated_at
-          ) VALUES (?, ?, 'local_invite', 'baitquest', ?, ?, ?, ?)`
-        ).run(
-          `id_${crypto.randomUUID()}`,
-          inv.participant_id,
-          `invite:${inv.invitation_id}`,
-          email,
-          now,
-          now
-        );
+        await tx
+          .prepare(
+            `INSERT INTO participant_identities (
+              identity_id, participant_id, provider, issuer, subject, email, created_at, last_authenticated_at
+            ) VALUES (?, ?, 'local_invite', 'baitquest', ?, ?, ?, ?)
+            ON CONFLICT DO NOTHING`
+          )
+          .run(
+            `id_${crypto.randomUUID()}`,
+            inv.participant_id,
+            `invite:${inv.invitation_id}`,
+            email,
+            now,
+            now
+          );
 
         if (email) {
-          tx.prepare(
-            "UPDATE participants SET email = COALESCE(NULLIF(email, ''), ?), updated_at = ? WHERE participant_id = ?"
-          ).run(email, now, inv.participant_id);
+          await tx
+            .prepare("UPDATE participants SET email = COALESCE(NULLIF(email, ''), ?), updated_at = ? WHERE participant_id = ?")
+            .run(email, now, inv.participant_id);
         }
 
-        const resolvedEmail = getParticipantResolvedEmail(tx, inv.participant_id) || email || null;
+        const resolvedEmail = (await getParticipantResolvedEmail(tx, inv.participant_id)) || email || null;
 
-        const session = issueParticipantSession(tx, inv.participant_id, req);
+        const session = await issueParticipantSession(tx, inv.participant_id, req);
 
-        recordAuditEvent({
+        await recordAuditEvent({
           db: tx,
           actorType: 'participant',
           actorId: inv.participant_id,
@@ -3099,8 +3145,8 @@ export function createPlayerRouter() {
   });
 
   // Update authenticated player's own profile (username/display_alias, employee number/external_id, full_name; email is strictly read-only)
-  router.patch('/profile', (req, res) => {
-    const resolved = resolveParticipantFromRequest(req);
+  router.patch('/profile', async (req, res) => {
+    const resolved = await resolveParticipantFromRequest(req);
     if (!resolved?.participant) {
       return res.status(401).json({ error: 'Authentication required to edit your profile.' });
     }
@@ -3141,7 +3187,7 @@ export function createPlayerRouter() {
     }
 
     if (nextExternalId !== p.external_id) {
-      const conflict = db
+      const conflict = await db
         .prepare(
           'SELECT participant_id FROM participants WHERE organisation_id = ? AND external_id = ? AND participant_id != ?'
         )
@@ -3154,14 +3200,16 @@ export function createPlayerRouter() {
     }
 
     const now = new Date().toISOString();
-    withTransaction((tx) => {
-      tx.prepare(
-        `UPDATE participants
-         SET display_alias = ?, external_id = ?, full_name = ?, updated_at = ?
-         WHERE participant_id = ?`
-      ).run(nextDisplayAlias, nextExternalId, nextFullName, now, p.participant_id);
+    await withTransaction(async (tx) => {
+      await tx
+        .prepare(
+          `UPDATE participants
+           SET display_alias = ?, external_id = ?, full_name = ?, updated_at = ?
+           WHERE participant_id = ?`
+        )
+        .run(nextDisplayAlias, nextExternalId, nextFullName, now, p.participant_id);
 
-      recordAuditEvent({
+      await recordAuditEvent({
         db: tx,
         actorType: 'participant',
         actorId: p.participant_id,
@@ -3178,29 +3226,35 @@ export function createPlayerRouter() {
       });
     });
 
-    const updated = db
-      .prepare('SELECT participant_id, organisation_id, external_id, full_name, display_alias, department, business_unit, status FROM participants WHERE participant_id = ?')
+    const updated = await db
+      .prepare(
+        'SELECT participant_id, organisation_id, external_id, full_name, display_alias, department, business_unit, status FROM participants WHERE participant_id = ?'
+      )
       .get(p.participant_id);
 
     return res.json({
       participant: {
         ...updated,
-        email: getParticipantResolvedEmail(db, p.participant_id),
+        email: await getParticipantResolvedEmail(db, p.participant_id),
       },
     });
   });
 
   // Current player dashboard state (works both authenticated and in open preview mode)
-  router.get('/me', (req, res) => {
+  router.get('/me', async (req, res) => {
     const db = getDb();
-    const org = getDefaultOrganisation(db);
-    const resolved = resolveParticipantFromRequest(req);
+    const resolved = await resolveParticipantFromRequest(req);
+    const org = resolved?.participant?.organisation_id
+      ? (await db
+          .prepare('SELECT * FROM organisations WHERE organisation_id = ?')
+          .get(resolved.participant.organisation_id)) || (await getDefaultOrganisation(db))
+      : await getDefaultOrganisation(db);
     const googleOidcConfigured = Boolean(
       process.env.BAITQUEST_OIDC_GOOGLE_CLIENT_ID?.trim() &&
         process.env.BAITQUEST_OIDC_GOOGLE_CLIENT_SECRET?.trim()
     );
 
-    reconcileDueAssignments(db);
+    await reconcileDueAssignments(db);
     const orgFreq = normalizeFrequency(org?.challenge_frequency, 'weekly');
     const orgTz = normalizeTimeZone(org?.timezone, 'UTC');
     const currentPeriod = getPeriodBounds(new Date(), orgFreq, orgTz);
@@ -3226,9 +3280,9 @@ export function createPlayerRouter() {
     }
 
     const p = resolved.participant;
-    reconcileExpiredAttemptsForParticipant(db, p.participant_id);
-    const progression = getParticipantProgression(p.participant_id);
-    const attempts = db
+    await reconcileExpiredAttemptsForParticipant(db, p.participant_id);
+    const progression = await getParticipantProgression(p.participant_id);
+    const rawAttempts = await db
       .prepare(
         `SELECT attempt_id, mission_id, mission_version, mode, status,
                 raw_score, max_raw_score, normalized_score,
@@ -3237,13 +3291,13 @@ export function createPlayerRouter() {
          WHERE participant_id = ?
          ORDER BY created_at DESC`
       )
-      .all(p.participant_id)
-      .map((a) => ({
-        ...a,
-        timed_out: Boolean(a.timed_out),
-      }));
+      .all(p.participant_id);
+    const attempts = rawAttempts.map((a) => ({
+      ...a,
+      timed_out: Boolean(a.timed_out),
+    }));
 
-    const assignments = db
+    const assignments = await db
       .prepare(
         `SELECT ma.assignment_id, ma.campaign_id, ma.mission_id, ma.mission_version,
                 ma.position, ma.status, ma.scheduled_release_at, ma.released_at, ma.due_at,
@@ -3282,10 +3336,10 @@ export function createPlayerRouter() {
   });
 
   // Learning-first annual leaderboard (strictly isolated to the authenticated player's organisation)
-  router.get('/leaderboard', (req, res) => {
-    const resolved = resolveParticipantFromRequest(req);
+  router.get('/leaderboard', async (req, res) => {
+    const resolved = await resolveParticipantFromRequest(req);
     const orgId = resolved?.participant?.organisation_id || null;
-    const leaderboard = orgId ? getAnnualLeaderboard({ organisationId: orgId }) : [];
+    const leaderboard = orgId ? await getAnnualLeaderboard({ organisationId: orgId }) : [];
     res.json({
       ranking_rules: [
         'Participation count (official weekly missions with >= 1 answer)',
@@ -3297,14 +3351,13 @@ export function createPlayerRouter() {
     });
   });
 
-  router.post('/logout', (req, res) => {
-    const resolved = resolveParticipantFromRequest(req);
+  router.post('/logout', async (req, res) => {
+    const resolved = await resolveParticipantFromRequest(req);
     if (resolved?.sessionId) {
       const db = getDb();
-      db.prepare('UPDATE participant_sessions SET revoked_at = ? WHERE session_id = ?').run(
-        new Date().toISOString(),
-        resolved.sessionId
-      );
+      await db
+        .prepare('UPDATE participant_sessions SET revoked_at = ? WHERE session_id = ?')
+        .run(new Date().toISOString(), resolved.sessionId);
     }
     res.clearCookie(PLAYER_SESSION_COOKIE, getPlayerCookieOptions(req));
     res.json({ ok: true });

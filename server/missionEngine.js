@@ -201,10 +201,10 @@ export function getMissionPackage(missionId) {
  * Returns the set of mission IDs belonging to active or completed campaigns
  * that the participant is currently assigned to (not removed).
  */
-export function getAssignedMissionIdsForParticipant(db, participantId) {
+export async function getAssignedMissionIdsForParticipant(db, participantId) {
   if (!participantId) return new Set();
-  reconcileDueAssignments(db);
-  const rows = db
+  await reconcileDueAssignments(db);
+  const rows = await db
     .prepare(
       `SELECT DISTINCT mission_id FROM (
          SELECT cm.mission_id AS mission_id
@@ -223,7 +223,7 @@ export function getAssignedMissionIdsForParticipant(db, participantId) {
          WHERE ma.participant_id = ?
            AND c.status IN ('active', 'completed')
            AND (cp.cp_id IS NULL OR cp.removed_at IS NULL)
-       )`
+       ) AS assigned_missions`
     )
     .all(participantId, participantId);
   return new Set(rows.map((r) => String(r.mission_id)));
@@ -233,11 +233,11 @@ export function getAssignedMissionIdsForParticipant(db, participantId) {
  * Checks whether a mission assigned to the participant is currently released/available
  * under the campaign's challenge frequency schedule.
  */
-export function checkMissionScheduleAvailability(db, participantId, missionId) {
+export async function checkMissionScheduleAvailability(db, participantId, missionId) {
   if (!participantId || !missionId) return { available: false, available_at: null };
-  reconcileDueAssignments(db);
+  await reconcileDueAssignments(db);
 
-  const rows = db
+  const rows = await db
     .prepare(
       `SELECT ma.status, ma.scheduled_release_at, ma.released_at
        FROM mission_assignments ma
@@ -255,7 +255,7 @@ export function checkMissionScheduleAvailability(db, participantId, missionId) {
   // If no explicit assignment rows exist (e.g., legacy or direct campaign_missions), allow if assigned
   if (rows.length === 0) {
     return {
-      available: isMissionAssignedToParticipant(db, participantId, missionId),
+      available: await isMissionAssignedToParticipant(db, participantId, missionId),
       available_at: null,
     };
   }
@@ -278,26 +278,27 @@ export function checkMissionScheduleAvailability(db, participantId, missionId) {
   };
 }
 
-export function isMissionAssignedToParticipant(db, participantId, missionId) {
+export async function isMissionAssignedToParticipant(db, participantId, missionId) {
   if (!participantId || !missionId) return false;
-  return getAssignedMissionIdsForParticipant(db, participantId).has(String(missionId));
+  const ids = await getAssignedMissionIdsForParticipant(db, participantId);
+  return ids.has(String(missionId));
 }
 
-export function listAssignedMissionsForParticipant(participantId) {
+export async function listAssignedMissionsForParticipant(participantId) {
   const db = getDb();
-  const assignedIds = getAssignedMissionIdsForParticipant(db, participantId);
+  const assignedIds = await getAssignedMissionIdsForParticipant(db, participantId);
   if (assignedIds.size === 0) return [];
   return listPublicMissions().filter((m) => assignedIds.has(m.id));
 }
 
-export function resolveMissionAssetPath(missionId, assetId, attemptId = null) {
+export async function resolveMissionAssetPath(missionId, assetId, attemptId = null) {
   const pkg = getMissionPackage(missionId);
   if (!pkg) return null;
 
   let manifest = pkg.asset_manifest;
   if (attemptId) {
     const db = getDb();
-    const snap = db
+    const snap = await db
       .prepare(
         `SELECT ps.asset_manifest_json
          FROM attempts a
@@ -329,8 +330,8 @@ export function resolveMissionAssetPath(missionId, assetId, attemptId = null) {
   };
 }
 
-function ensureSnapshot(db, pkg) {
-  const existing = db
+async function ensureSnapshot(db, pkg) {
+  const existing = await db
     .prepare(
       'SELECT snapshot_id FROM package_snapshots WHERE mission_id = ? AND mission_version = ? AND content_hash = ?'
     )
@@ -340,21 +341,23 @@ function ensureSnapshot(db, pkg) {
   }
 
   const snapshotId = `snap_${crypto.randomUUID()}`;
-  db.prepare(
-    `INSERT INTO package_snapshots (
-      snapshot_id, mission_id, mission_version, content_hash,
-      mission_json, server_json, asset_manifest_json, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    snapshotId,
-    pkg.id,
-    pkg.version,
-    pkg.content_hash,
-    JSON.stringify(pkg.mission),
-    JSON.stringify(pkg.server),
-    JSON.stringify(pkg.asset_manifest),
-    new Date().toISOString()
-  );
+  await db
+    .prepare(
+      `INSERT INTO package_snapshots (
+        snapshot_id, mission_id, mission_version, content_hash,
+        mission_json, server_json, asset_manifest_json, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      snapshotId,
+      pkg.id,
+      pkg.version,
+      pkg.content_hash,
+      JSON.stringify(pkg.mission),
+      JSON.stringify(pkg.server),
+      JSON.stringify(pkg.asset_manifest),
+      new Date().toISOString()
+    );
   return snapshotId;
 }
 
@@ -661,13 +664,13 @@ export function evaluateInteraction(serverRules, interactionId, responsePayload,
   throw Object.assign(new Error(`Unsupported scoring mode: ${mode}`), { statusCode: 500 });
 }
 
-function hydrateAttemptResponse(db, attemptRow) {
-  const snap = db
+async function hydrateAttemptResponse(db, attemptRow) {
+  const snap = await db
     .prepare('SELECT mission_json FROM package_snapshots WHERE snapshot_id = ?')
     .get(attemptRow.snapshot_id);
   const mission = snap ? JSON.parse(snap.mission_json) : getMissionPackage(attemptRow.mission_id)?.mission;
 
-  const submissionRows = db
+  const submissionRows = await db
     .prepare(
       `SELECT interaction_id, response_json, score_awarded, max_points, outcome, feedback, submitted_at
        FROM submissions
@@ -745,9 +748,9 @@ function getInteractionMaxPoints(rule) {
 /**
  * Automatically grades and finalizes an active attempt whose countdown deadline has elapsed.
  * Any interactions already submitted retain their earned points; unsubmitted tasks receive 0 pts.
- * Must be called inside an active SQLite transaction.
+ * Must be called inside an active database transaction.
  */
-export function finalizeExpiredAttemptTx(db, attemptRow, { graceMs = 0 } = {}) {
+export async function finalizeExpiredAttemptTx(db, attemptRow, { graceMs = 0 } = {}) {
   if (!attemptRow || attemptRow.status !== 'active' || !attemptRow.expires_at) {
     return { finalized: false, attempt: attemptRow, progression: { xp_awarded: [], badges_unlocked: [] } };
   }
@@ -757,27 +760,26 @@ export function finalizeExpiredAttemptTx(db, attemptRow, { graceMs = 0 } = {}) {
     return { finalized: false, attempt: attemptRow, progression: { xp_awarded: [], badges_unlocked: [] } };
   }
 
-  const snap = db
+  const snap = await db
     .prepare('SELECT mission_json, server_json FROM package_snapshots WHERE snapshot_id = ?')
     .get(attemptRow.snapshot_id);
   const pkg = !snap ? getMissionPackage(attemptRow.mission_id) : null;
   const mission = snap ? JSON.parse(snap.mission_json) : pkg?.mission;
   const serverRules = snap ? JSON.parse(snap.server_json) : pkg?.server;
 
-  const existingSubIds = new Set(
-    db
-      .prepare('SELECT interaction_id FROM submissions WHERE attempt_id = ?')
-      .all(attemptRow.attempt_id)
-      .map((r) => String(r.interaction_id))
-  );
+  const existingSubRows = await db
+    .prepare('SELECT interaction_id FROM submissions WHERE attempt_id = ?')
+    .all(attemptRow.attempt_id);
+  const existingSubIds = new Set(existingSubRows.map((r) => String(r.interaction_id)));
 
   const nowIso = new Date().toISOString();
   const scenes = Array.isArray(mission?.scenes) ? mission.scenes : [];
   const insertTimeoutSub = db.prepare(
-    `INSERT OR IGNORE INTO submissions (
+    `INSERT INTO submissions (
       submission_id, attempt_id, interaction_id, response_json,
       score_awarded, max_points, outcome, feedback, submitted_at
-    ) VALUES (?, ?, ?, ?, 0, ?, 'incorrect', ?, ?)`
+    ) VALUES (?, ?, ?, ?, 0, ?, 'incorrect', ?, ?)
+    ON CONFLICT (attempt_id, interaction_id) DO NOTHING`
   );
 
   for (const scene of scenes) {
@@ -786,7 +788,7 @@ export function finalizeExpiredAttemptTx(db, attemptRow, { graceMs = 0 } = {}) {
       if (existingSubIds.has(inter.id)) continue;
       const rule = serverRules?.interactions?.[inter.id];
       const maxPts = getInteractionMaxPoints(rule);
-      insertTimeoutSub.run(
+      await insertTimeoutSub.run(
         `sub_${crypto.randomUUID()}`,
         attemptRow.attempt_id,
         inter.id,
@@ -798,7 +800,7 @@ export function finalizeExpiredAttemptTx(db, attemptRow, { graceMs = 0 } = {}) {
     }
   }
 
-  const totals = db
+  const totals = await db
     .prepare('SELECT COALESCE(SUM(score_awarded), 0) AS raw FROM submissions WHERE attempt_id = ?')
     .get(attemptRow.attempt_id);
   const rawScore = Number(totals?.raw || 0);
@@ -809,33 +811,37 @@ export function finalizeExpiredAttemptTx(db, attemptRow, { graceMs = 0 } = {}) {
   const terminalScene = scenes.find((s) => s.type === 'terminal');
   const finalSceneId = terminalScene?.id || attemptRow.current_scene_id;
 
-  db.prepare(
-    `UPDATE attempts
-     SET current_scene_id = ?, status = 'completed', timed_out = 1,
-         raw_score = ?, normalized_score = ?, updated_at = ?, completed_at = ?
-     WHERE attempt_id = ?`
-  ).run(finalSceneId, rawScore, normalizedScore, nowIso, nowIso, attemptRow.attempt_id);
+  await db
+    .prepare(
+      `UPDATE attempts
+       SET current_scene_id = ?, status = 'completed', timed_out = 1,
+           raw_score = ?, normalized_score = ?, updated_at = ?, completed_at = ?
+       WHERE attempt_id = ?`
+    )
+    .run(finalSceneId, rawScore, normalizedScore, nowIso, nowIso, attemptRow.attempt_id);
 
   if (attemptRow.participant_id && attemptRow.mode === 'official') {
-    db.prepare(
-      `UPDATE mission_assignments
-       SET status = 'completed', completed_at = ?, updated_at = ?
-       WHERE attempt_id = ?`
-    ).run(nowIso, nowIso, attemptRow.attempt_id);
+    await db
+      .prepare(
+        `UPDATE mission_assignments
+         SET status = 'completed', completed_at = ?, updated_at = ?
+         WHERE attempt_id = ?`
+      )
+      .run(nowIso, nowIso, attemptRow.attempt_id);
   }
 
-  const updatedAttempt = db
+  const updatedAttempt = await db
     .prepare('SELECT * FROM attempts WHERE attempt_id = ?')
     .get(attemptRow.attempt_id);
-  const progression = evaluateOfficialProgression(db, updatedAttempt);
+  const progression = await evaluateOfficialProgression(db, updatedAttempt);
 
   return { finalized: true, attempt: updatedAttempt, progression };
 }
 
-export function reconcileExpiredAttemptsForParticipant(db, participantId) {
+export async function reconcileExpiredAttemptsForParticipant(db, participantId) {
   if (!participantId) return 0;
   const nowIso = new Date().toISOString();
-  const expiredRows = db
+  const expiredRows = await db
     .prepare(
       `SELECT * FROM attempts
        WHERE participant_id = ? AND status = 'active' AND expires_at IS NOT NULL AND expires_at <= ?`
@@ -845,7 +851,7 @@ export function reconcileExpiredAttemptsForParticipant(db, participantId) {
 
   let count = 0;
   for (const row of expiredRows) {
-    const res = finalizeExpiredAttemptTx(db, row);
+    const res = await finalizeExpiredAttemptTx(db, row);
     if (res.finalized) count += 1;
   }
   return count;
@@ -855,7 +861,7 @@ export function reconcileExpiredAttemptsForParticipant(db, participantId) {
  * Creates (or resumes an active official) mission attempt.
  * Participant identity MUST be resolved server-side — never from client body.
  */
-export function startOrResumeAttempt({
+export async function startOrResumeAttempt({
   missionId,
   participantId = null,
   mode = 'official',
@@ -870,7 +876,7 @@ export function startOrResumeAttempt({
 
   const normalizedMode = mode === 'practice' ? 'practice' : 'official';
 
-  return withTransaction((db) => {
+  return withTransaction(async (db) => {
     if (enforceCampaignAssignment && !participantId) {
       throw Object.assign(
         new Error('Sign in with your organisation account to play your assigned campaign missions.'),
@@ -881,7 +887,7 @@ export function startOrResumeAttempt({
     let resolvedCampaignId = campaignId;
 
     if (participantId) {
-      const participant = db
+      const participant = await db
         .prepare('SELECT participant_id, status FROM participants WHERE participant_id = ?')
         .get(participantId);
       if (!participant || participant.status !== 'active') {
@@ -890,7 +896,7 @@ export function startOrResumeAttempt({
         });
       }
 
-      if (enforceCampaignAssignment && !isMissionAssignedToParticipant(db, participantId, missionId)) {
+      if (enforceCampaignAssignment && !(await isMissionAssignedToParticipant(db, participantId, missionId))) {
         throw Object.assign(
           new Error('This mission is not assigned to any of your active campaigns.'),
           { statusCode: 403, code: 'MISSION_NOT_ASSIGNED' }
@@ -898,7 +904,7 @@ export function startOrResumeAttempt({
       }
 
       if (enforceCampaignAssignment) {
-        const availability = checkMissionScheduleAvailability(db, participantId, missionId);
+        const availability = await checkMissionScheduleAvailability(db, participantId, missionId);
         if (!availability.available) {
           throw Object.assign(
             new Error(
@@ -916,7 +922,7 @@ export function startOrResumeAttempt({
       }
 
       if (!resolvedCampaignId) {
-        const linkedCamp = db
+        const linkedCamp = await db
           .prepare(
             `SELECT c.campaign_id
              FROM campaign_participants cp
@@ -937,7 +943,7 @@ export function startOrResumeAttempt({
 
       if (normalizedMode === 'official') {
         // Product Decision Register: 1 official attempt per mission; active attempts resume seamlessly unless expired.
-        const existingActive = db
+        const existingActive = await db
           .prepare(
             `SELECT * FROM attempts
              WHERE participant_id = ? AND mission_id = ? AND mode = 'official' AND status = 'active'
@@ -945,13 +951,13 @@ export function startOrResumeAttempt({
           )
           .get(participantId, missionId);
         if (existingActive) {
-          const expiredRes = finalizeExpiredAttemptTx(db, existingActive);
+          const expiredRes = await finalizeExpiredAttemptTx(db, existingActive);
           if (!expiredRes.finalized) {
-            return { ...hydrateAttemptResponse(db, existingActive), resumed: true };
+            return { ...(await hydrateAttemptResponse(db, existingActive)), resumed: true };
           }
         }
 
-        const existingCompleted = db
+        const existingCompleted = await db
           .prepare(
             `SELECT * FROM attempts
              WHERE participant_id = ? AND mission_id = ? AND mode = 'official' AND status = 'completed'
@@ -976,7 +982,7 @@ export function startOrResumeAttempt({
       }
     }
 
-    const snapshotId = ensureSnapshot(db, pkg);
+    const snapshotId = await ensureSnapshot(db, pkg);
     const attemptId = `att_${crypto.randomUUID()}`;
     const nowMs = Date.now();
     const now = new Date(nowMs).toISOString();
@@ -985,47 +991,51 @@ export function startOrResumeAttempt({
     const timeLimitSeconds = getMissionTimeLimitSeconds(pkg.mission);
     const expiresAt = new Date(nowMs + timeLimitSeconds * 1000).toISOString();
 
-    db.prepare(
-      `INSERT INTO attempts (
-        attempt_id, mission_id, mission_version, snapshot_id, status,
-        current_scene_id, raw_score, max_raw_score, normalized_score,
-        participant_id, mode, campaign_id, season_id,
-        time_limit_seconds, expires_at, timed_out, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, 'active', ?, 0, ?, 0, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
-    ).run(
-      attemptId,
-      pkg.id,
-      pkg.version,
-      snapshotId,
-      startScene,
-      maxRawScore,
-      participantId,
-      normalizedMode,
-      resolvedCampaignId,
-      seasonId,
-      timeLimitSeconds,
-      expiresAt,
-      now,
-      now
-    );
+    await db
+      .prepare(
+        `INSERT INTO attempts (
+          attempt_id, mission_id, mission_version, snapshot_id, status,
+          current_scene_id, raw_score, max_raw_score, normalized_score,
+          participant_id, mode, campaign_id, season_id,
+          time_limit_seconds, expires_at, timed_out, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, 'active', ?, 0, ?, 0, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
+      )
+      .run(
+        attemptId,
+        pkg.id,
+        pkg.version,
+        snapshotId,
+        startScene,
+        maxRawScore,
+        participantId,
+        normalizedMode,
+        resolvedCampaignId,
+        seasonId,
+        timeLimitSeconds,
+        expiresAt,
+        now,
+        now
+      );
 
     // Link to open mission assignment if one exists for this official attempt
     if (participantId && normalizedMode === 'official') {
-      db.prepare(
-        `UPDATE mission_assignments
-         SET attempt_id = ?, status = CASE WHEN status = 'scheduled' THEN 'released' ELSE status END, updated_at = ?
-         WHERE participant_id = ? AND mission_id = ? AND attempt_id IS NULL`
-      ).run(attemptId, now, participantId, pkg.id);
+      await db
+        .prepare(
+          `UPDATE mission_assignments
+           SET attempt_id = ?, status = CASE WHEN status = 'scheduled' THEN 'released' ELSE status END, updated_at = ?
+           WHERE participant_id = ? AND mission_id = ? AND attempt_id IS NULL`
+        )
+        .run(attemptId, now, participantId, pkg.id);
     }
 
-    const row = db.prepare('SELECT * FROM attempts WHERE attempt_id = ?').get(attemptId);
-    return { ...hydrateAttemptResponse(db, row), resumed: false };
+    const row = await db.prepare('SELECT * FROM attempts WHERE attempt_id = ?').get(attemptId);
+    return { ...(await hydrateAttemptResponse(db, row)), resumed: false };
   });
 }
 
-export function getAttemptById(attemptId, requesterParticipantId = null) {
-  return withTransaction((db) => {
-    let row = db.prepare('SELECT * FROM attempts WHERE attempt_id = ?').get(attemptId);
+export async function getAttemptById(attemptId, requesterParticipantId = null) {
+  return withTransaction(async (db) => {
+    let row = await db.prepare('SELECT * FROM attempts WHERE attempt_id = ?').get(attemptId);
     if (!row) return null;
 
     // Enforce ownership when attempt belongs to a participant
@@ -1033,7 +1043,7 @@ export function getAttemptById(attemptId, requesterParticipantId = null) {
       throw Object.assign(new Error('Forbidden'), { statusCode: 403 });
     }
 
-    const expiredRes = finalizeExpiredAttemptTx(db, row);
+    const expiredRes = await finalizeExpiredAttemptTx(db, row);
     if (expiredRes.finalized) {
       row = expiredRes.attempt;
     }
@@ -1042,9 +1052,9 @@ export function getAttemptById(attemptId, requesterParticipantId = null) {
   });
 }
 
-export function expireAttemptIfDue(attemptId, requesterParticipantId = null) {
-  return withTransaction((db) => {
-    const row = db.prepare('SELECT * FROM attempts WHERE attempt_id = ?').get(attemptId);
+export async function expireAttemptIfDue(attemptId, requesterParticipantId = null) {
+  return withTransaction(async (db) => {
+    const row = await db.prepare('SELECT * FROM attempts WHERE attempt_id = ?').get(attemptId);
     if (!row) {
       throw Object.assign(new Error('Attempt not found'), { statusCode: 404 });
     }
@@ -1052,25 +1062,25 @@ export function expireAttemptIfDue(attemptId, requesterParticipantId = null) {
       throw Object.assign(new Error('Forbidden'), { statusCode: 403 });
     }
 
-    const res = finalizeExpiredAttemptTx(db, row);
+    const res = await finalizeExpiredAttemptTx(db, row);
     const finalRow = res.attempt || row;
     return {
       expired: res.finalized || Boolean(finalRow.timed_out),
-      attempt: hydrateAttemptResponse(db, finalRow),
+      attempt: await hydrateAttemptResponse(db, finalRow),
       progression: res.progression || { xp_awarded: [], badges_unlocked: [] },
     };
   });
 }
 
-export function submitInteractionResponse({
+export async function submitInteractionResponse({
   attemptId,
   interactionId,
   responsePayload,
   idempotencyKey = null,
   requesterParticipantId = null,
 }) {
-  return withTransaction((db) => {
-    const attempt = db.prepare('SELECT * FROM attempts WHERE attempt_id = ?').get(attemptId);
+  return withTransaction(async (db) => {
+    const attempt = await db.prepare('SELECT * FROM attempts WHERE attempt_id = ?').get(attemptId);
     if (!attempt) {
       throw Object.assign(new Error('Attempt not found'), { statusCode: 404 });
     }
@@ -1079,7 +1089,7 @@ export function submitInteractionResponse({
       if (attempt.participant_id !== requesterParticipantId) {
         throw Object.assign(new Error('Forbidden'), { statusCode: 403 });
       }
-      const p = db
+      const p = await db
         .prepare('SELECT status FROM participants WHERE participant_id = ?')
         .get(attempt.participant_id);
       if (!p || p.status !== 'active') {
@@ -1091,7 +1101,7 @@ export function submitInteractionResponse({
     const payloadHash = crypto.createHash('sha256').update(canonicalPayload).digest('hex');
 
     if (idempotencyKey) {
-      const existingIdemp = db
+      const existingIdemp = await db
         .prepare(
           `SELECT payload_hash, response_json FROM idempotency_records
            WHERE attempt_id = ? AND interaction_id = ? AND idempotency_key = ?`
@@ -1114,7 +1124,7 @@ export function submitInteractionResponse({
     }
 
     // If the countdown deadline elapsed (with 1.5s network grace), auto-grade & finalize immediately
-    const expiredCheck = finalizeExpiredAttemptTx(db, attempt, { graceMs: 1500 });
+    const expiredCheck = await finalizeExpiredAttemptTx(db, attempt, { graceMs: 1500 });
     if (expiredCheck.finalized) {
       const fin = expiredCheck.attempt;
       return {
@@ -1132,14 +1142,14 @@ export function submitInteractionResponse({
         mission_completed: true,
         timed_out: true,
         auto_graded_on_timeout: true,
-        attempt: hydrateAttemptResponse(db, fin),
+        attempt: await hydrateAttemptResponse(db, fin),
         mode: fin.mode,
         progression: expiredCheck.progression,
         replayed: false,
       };
     }
 
-    const existingSub = db
+    const existingSub = await db
       .prepare('SELECT * FROM submissions WHERE attempt_id = ? AND interaction_id = ?')
       .get(attemptId, interactionId);
     if (existingSub) {
@@ -1148,7 +1158,7 @@ export function submitInteractionResponse({
       });
     }
 
-    const snap = db
+    const snap = await db
       .prepare('SELECT mission_json, server_json FROM package_snapshots WHERE snapshot_id = ?')
       .get(attempt.snapshot_id);
     if (!snap) {
@@ -1173,24 +1183,26 @@ export function submitInteractionResponse({
     const evaluation = evaluateInteraction(serverRules, interactionId, responsePayload, interactionDef);
     const now = new Date().toISOString();
 
-    db.prepare(
-      `INSERT INTO submissions (
-        submission_id, attempt_id, interaction_id, response_json,
-        score_awarded, max_points, outcome, feedback, submitted_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(
-      `sub_${crypto.randomUUID()}`,
-      attemptId,
-      interactionId,
-      canonicalPayload,
-      evaluation.score_awarded,
-      evaluation.max_points,
-      evaluation.outcome,
-      evaluation.feedback,
-      now
-    );
+    await db
+      .prepare(
+        `INSERT INTO submissions (
+          submission_id, attempt_id, interaction_id, response_json,
+          score_awarded, max_points, outcome, feedback, submitted_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        `sub_${crypto.randomUUID()}`,
+        attemptId,
+        interactionId,
+        canonicalPayload,
+        evaluation.score_awarded,
+        evaluation.max_points,
+        evaluation.outcome,
+        evaluation.feedback,
+        now
+      );
 
-    const totals = db
+    const totals = await db
       .prepare('SELECT COALESCE(SUM(score_awarded), 0) AS raw FROM submissions WHERE attempt_id = ?')
       .get(attemptId);
     const rawScore = Number(totals?.raw || 0);
@@ -1199,12 +1211,10 @@ export function submitInteractionResponse({
       maxRawScore > 0 ? Math.min(100, Math.round((rawScore / maxRawScore) * 1000) / 10) : 0;
 
     // Check if all interactions in currentScene have been submitted
-    const submittedIds = new Set(
-      db
-        .prepare('SELECT interaction_id FROM submissions WHERE attempt_id = ?')
-        .all(attemptId)
-        .map((r) => r.interaction_id)
-    );
+    const submittedRows = await db
+      .prepare('SELECT interaction_id FROM submissions WHERE attempt_id = ?')
+      .all(attemptId);
+    const submittedIds = new Set(submittedRows.map((r) => r.interaction_id));
     const sceneComplete = sceneInteractionIds.every((id) => submittedIds.has(id));
 
     let nextSceneId = attempt.current_scene_id;
@@ -1226,24 +1236,28 @@ export function submitInteractionResponse({
       }
     }
 
-    db.prepare(
-      `UPDATE attempts
-       SET current_scene_id = ?, status = ?, raw_score = ?, normalized_score = ?,
-           updated_at = ?, completed_at = ?
-       WHERE attempt_id = ?`
-    ).run(nextSceneId, newStatus, rawScore, normalizedScore, now, completedAt, attemptId);
+    await db
+      .prepare(
+        `UPDATE attempts
+         SET current_scene_id = ?, status = ?, raw_score = ?, normalized_score = ?,
+             updated_at = ?, completed_at = ?
+         WHERE attempt_id = ?`
+      )
+      .run(nextSceneId, newStatus, rawScore, normalizedScore, now, completedAt, attemptId);
 
     // Update linked assignment when completed
     if (newStatus === 'completed' && attempt.participant_id && attempt.mode === 'official') {
-      db.prepare(
-        `UPDATE mission_assignments
-         SET status = 'completed', completed_at = ?, updated_at = ?
-         WHERE attempt_id = ?`
-      ).run(now, now, attemptId);
+      await db
+        .prepare(
+          `UPDATE mission_assignments
+           SET status = 'completed', completed_at = ?, updated_at = ?
+           WHERE attempt_id = ?`
+        )
+        .run(now, now, attemptId);
     }
 
-    const updatedAttempt = db.prepare('SELECT * FROM attempts WHERE attempt_id = ?').get(attemptId);
-    const progression = evaluateOfficialProgression(db, updatedAttempt);
+    const updatedAttempt = await db.prepare('SELECT * FROM attempts WHERE attempt_id = ?').get(attemptId);
+    const progression = await evaluateOfficialProgression(db, updatedAttempt);
 
     const responseBody = {
       attempt_id: attemptId,
@@ -1264,11 +1278,13 @@ export function submitInteractionResponse({
     };
 
     if (idempotencyKey) {
-      db.prepare(
-        `INSERT INTO idempotency_records (
-          attempt_id, interaction_id, idempotency_key, payload_hash, response_json, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?)`
-      ).run(attemptId, interactionId, idempotencyKey, payloadHash, JSON.stringify(responseBody), now);
+      await db
+        .prepare(
+          `INSERT INTO idempotency_records (
+            attempt_id, interaction_id, idempotency_key, payload_hash, response_json, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?)`
+        )
+        .run(attemptId, interactionId, idempotencyKey, payloadHash, JSON.stringify(responseBody), now);
     }
 
     return responseBody;

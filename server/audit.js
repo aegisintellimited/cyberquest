@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { getDb } from './db.js';
+import { getDb, withTransaction } from './db.js';
 
 function computeEventHash(payload) {
   const canonical = [
@@ -19,7 +19,7 @@ function computeEventHash(payload) {
   return crypto.createHash('sha256').update(canonical).digest('hex');
 }
 
-export function recordAuditEvent({
+async function appendAuditEventTx(tx, {
   actorType = 'system',
   actorId = 'system',
   action,
@@ -28,11 +28,12 @@ export function recordAuditEvent({
   outcome = 'success',
   metadata = {},
   requestId = '',
-  db: providedDb = null,
 }) {
-  const db = providedDb || getDb();
-  const lastRow = db
-    .prepare('SELECT event_hash FROM audit_events ORDER BY rowid DESC LIMIT 1')
+  // Serialize hash-chain head reads & inserts across concurrent transactions
+  await tx.query('SELECT pg_advisory_xact_lock(7249102)');
+
+  const lastRow = await tx
+    .prepare('SELECT event_hash FROM audit_events ORDER BY seq DESC LIMIT 1')
     .get();
   const prevHash = lastRow?.event_hash || 'GENESIS';
 
@@ -52,32 +53,42 @@ export function recordAuditEvent({
   };
   event.event_hash = computeEventHash(event);
 
-  db.prepare(
-    `INSERT INTO audit_events (
-      event_id, event_version, occurred_at, actor_type, actor_id,
-      action, target_type, target_id, outcome, metadata, request_id,
-      prev_hash, event_hash
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    event.event_id,
-    event.event_version,
-    event.occurred_at,
-    event.actor_type,
-    event.actor_id,
-    event.action,
-    event.target_type,
-    event.target_id,
-    event.outcome,
-    event.metadata,
-    event.request_id,
-    event.prev_hash,
-    event.event_hash
-  );
+  await tx
+    .prepare(
+      `INSERT INTO audit_events (
+        event_id, event_version, occurred_at, actor_type, actor_id,
+        action, target_type, target_id, outcome, metadata, request_id,
+        prev_hash, event_hash
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      event.event_id,
+      event.event_version,
+      event.occurred_at,
+      event.actor_type,
+      event.actor_id,
+      event.action,
+      event.target_type,
+      event.target_id,
+      event.outcome,
+      event.metadata,
+      event.request_id,
+      event.prev_hash,
+      event.event_hash
+    );
 
   return event;
 }
 
-export function listAuditEvents({ limit = 100, offset = 0, action = null, actorId = null } = {}) {
+export async function recordAuditEvent(opts) {
+  const { db: providedDb = null } = opts || {};
+  if (providedDb?.isTransaction) {
+    return appendAuditEventTx(providedDb, opts);
+  }
+  return withTransaction((tx) => appendAuditEventTx(tx, opts));
+}
+
+export async function listAuditEvents({ limit = 100, offset = 0, action = null, actorId = null } = {}) {
   const db = getDb();
   const clauses = [];
   const params = [];
@@ -95,32 +106,31 @@ export function listAuditEvents({ limit = 100, offset = 0, action = null, actorI
   const safeLimit = Math.max(1, Math.min(500, Number(limit) || 100));
   const safeOffset = Math.max(0, Number(offset) || 0);
 
-  const items = db
-    .prepare(
-      `SELECT * FROM audit_events ${where} ORDER BY rowid DESC LIMIT ? OFFSET ?`
-    )
-    .all(...params, safeLimit, safeOffset)
-    .map((row) => ({
-      ...row,
-      metadata: (() => {
-        try {
-          return row.metadata ? JSON.parse(row.metadata) : {};
-        } catch {
-          return { raw: row.metadata };
-        }
-      })(),
-    }));
+  const rawItems = await db
+    .prepare(`SELECT * FROM audit_events ${where} ORDER BY seq DESC LIMIT ? OFFSET ?`)
+    .all(...params, safeLimit, safeOffset);
 
-  const totalRow = db
+  const items = rawItems.map((row) => ({
+    ...row,
+    metadata: (() => {
+      try {
+        return row.metadata ? JSON.parse(row.metadata) : {};
+      } catch {
+        return { raw: row.metadata };
+      }
+    })(),
+  }));
+
+  const totalRow = await db
     .prepare(`SELECT COUNT(*) AS count FROM audit_events ${where}`)
     .get(...params);
 
   return { items, total: Number(totalRow?.count || 0) };
 }
 
-export function verifyAuditChain() {
+export async function verifyAuditChain() {
   const db = getDb();
-  const rows = db.prepare('SELECT * FROM audit_events ORDER BY rowid ASC').all();
+  const rows = await db.prepare('SELECT * FROM audit_events ORDER BY seq ASC').all();
   let expectedPrev = 'GENESIS';
 
   for (let i = 0; i < rows.length; i += 1) {
