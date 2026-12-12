@@ -296,6 +296,8 @@ app.get('/api/missions/:id/assets/:assetId', async (req, res) => {
     return res.status(404).json({ error: 'Asset not found' });
   }
   res.setHeader('Content-Type', resolved.mediaType);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
   res.setHeader('Cache-Control', 'private, max-age=300');
   return res.sendFile(resolved.filePath);
 });

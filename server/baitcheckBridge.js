@@ -63,12 +63,14 @@ function verifyRequestAuth(req, tenantSlug) {
   if (!secrets.length || !sigHeader) return false;
 
   const tsHeader = req.headers['x-baitcheck-timestamp'];
-  if (req.method === 'GET' || req.method === 'DELETE') {
-    if (!tsHeader) return false;
+  if (tsHeader) {
     const tsMs = Number(tsHeader) * 1000;
     if (!Number.isFinite(tsMs) || Math.abs(Date.now() - tsMs) > SIGNATURE_MAX_SKEW_MS) {
       return false;
     }
+  }
+  if (req.method === 'GET' || req.method === 'DELETE') {
+    if (!tsHeader) return false;
     const canonical = Buffer.from(`${req.method}:${req.path}:${tsHeader}`, 'utf8');
     return secrets.some((sec) => verifyBaitCheckSignature(sec, canonical, sigHeader));
   }

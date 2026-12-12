@@ -921,7 +921,28 @@ export async function startOrResumeAttempt({
         }
       }
 
-      if (!resolvedCampaignId) {
+      if (resolvedCampaignId && participantId) {
+        const enrolledCamp = await db
+          .prepare(
+            `SELECT c.campaign_id
+             FROM campaign_participants cp
+             JOIN campaigns c ON c.campaign_id = cp.campaign_id
+             JOIN campaign_missions cm ON cm.campaign_id = c.campaign_id
+             WHERE cp.participant_id = ?
+               AND cp.campaign_id = ?
+               AND cp.removed_at IS NULL
+               AND cm.mission_id = ?
+               AND c.status IN ('active', 'completed')
+             LIMIT 1`
+          )
+          .get(participantId, resolvedCampaignId, missionId);
+        if (!enrolledCamp?.campaign_id) {
+          throw Object.assign(new Error('You are not enrolled in the specified campaign.'), {
+            statusCode: 403,
+            code: 'CAMPAIGN_NOT_ENROLLED',
+          });
+        }
+      } else if (!resolvedCampaignId) {
         const linkedCamp = await db
           .prepare(
             `SELECT c.campaign_id

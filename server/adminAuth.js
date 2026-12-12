@@ -325,6 +325,11 @@ export function createAdminAuthRouter() {
         pendingMfaChallenges.delete(challengeKey);
         return res.status(400).json({ error: 'Setup session expired. Please restart initial setup.' });
       }
+      if ((challenge.attempts || 0) >= 5) {
+        pendingMfaChallenges.delete(challengeKey);
+        return res.status(429).json({ error: 'Too many invalid TOTP attempts. Please restart setup.' });
+      }
+      challenge.attempts = (challenge.attempts || 0) + 1;
 
       const result = await withTransaction(async (db) => {
         if ((await countActiveVerifiedAdmins(db)) > 0) {
@@ -810,6 +815,11 @@ export function createAdminAuthRouter() {
       pendingMfaChallenges.delete(challengeKey);
       return res.status(400).json({ error: 'Setup session expired. Please open your invite link again.' });
     }
+    if ((challenge.attempts || 0) >= 5) {
+      pendingMfaChallenges.delete(challengeKey);
+      return res.status(429).json({ error: 'Too many invalid TOTP attempts. Please open your invite link again.' });
+    }
+    challenge.attempts = (challenge.attempts || 0) + 1;
 
     try {
       const result = await withTransaction(async (db) => {

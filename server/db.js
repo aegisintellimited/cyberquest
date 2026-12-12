@@ -357,8 +357,20 @@ export async function createOnlineBackup(label = 'manual') {
   }
 
   try {
-    await execFileAsync('pg_dump', ['-Fc', '--no-owner', '-f', targetPath, dbUrl], {
+    const parsed = new URL(dbUrl);
+    const pgEnv = {
+      ...process.env,
+      PGHOST: parsed.hostname || 'localhost',
+      PGPORT: parsed.port || '5432',
+      PGUSER: decodeURIComponent(parsed.username || ''),
+      PGPASSWORD: decodeURIComponent(parsed.password || ''),
+      PGDATABASE: decodeURIComponent((parsed.pathname || '/cyberquest').replace(/^\//, '')),
+    };
+    const sslMode = parsed.searchParams.get('sslmode');
+    if (sslMode) pgEnv.PGSSLMODE = sslMode;
+    await execFileAsync('pg_dump', ['-Fc', '--no-owner', '-f', targetPath], {
       timeout: 120_000,
+      env: pgEnv,
     });
   } catch (err) {
     if (err?.code === 'ENOENT') {
@@ -366,7 +378,7 @@ export async function createOnlineBackup(label = 'manual') {
         'pg_dump binary not found in runtime container; hourly encrypted PostgreSQL backups are managed by the host DR service.'
       );
     }
-    throw new Error(`pg_dump failed: ${err.stderr || err.message}`);
+    throw new Error('PostgreSQL online backup failed. Check server logs for details.');
   }
 
   const stat = fs.statSync(targetPath);
