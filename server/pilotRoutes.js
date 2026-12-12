@@ -2317,6 +2317,24 @@ export function createOperatorRouter() {
     const totalAssignments = Number(totalAssignmentsRow?.c || 0);
     const completedAssignments = Number(completedAssignmentsRow?.c || 0);
 
+    if (orgsActive < 5 || activeParticipants < 15) {
+      return {
+        k_anonymity_met: false,
+        min_orgs: 5,
+        min_participants: 15,
+        summary: {
+          orgs_active: orgsActive,
+          total_orgs: totalOrgs,
+          active_participants: activeParticipants,
+          claimed_participants: claimedParticipants,
+          total_campaigns: totalCampaigns,
+          total_assignments: totalAssignments,
+          completed_assignments: completedAssignments,
+        },
+        message: 'Ecosystem benchmarks require at least 5 active organisations and 15 active participants to preserve anonymity.',
+      };
+    }
+
     const scores = completedAttempts
       .map((a) => Number(a.normalized_score || 0))
       .sort((x, y) => x - y);
@@ -3055,19 +3073,23 @@ export function createPlayerRouter() {
 
         if (inv.email_hash) {
           if (!email || sha256Hex(email) !== inv.email_hash) {
-            await recordAuditEvent({
-              db: tx,
-              actorType: 'anonymous',
-              actorId: 'invitation_claim',
-              action: 'invitation.claim_failed',
-              targetType: 'participant_invitation',
-              targetId: inv.invitation_id,
-              outcome: 'failure',
-              metadata: { reason: 'email_mismatch' },
-            });
             throw Object.assign(
               new Error('This invitation is bound to a different email address.'),
-              { statusCode: 403 }
+              { statusCode: 403, claimAudit: { id: inv.invitation_id, reason: 'email_mismatch' } }
+            );
+          }
+        }
+
+        if (inv.domain_whitelist && String(inv.domain_whitelist).trim() && email) {
+          const allowedDomains = String(inv.domain_whitelist)
+            .split(',')
+            .map((d) => d.trim().toLowerCase())
+            .filter(Boolean);
+          const emailDomain = email.split('@')[1] || '';
+          if (allowedDomains.length > 0 && !allowedDomains.includes(emailDomain)) {
+            throw Object.assign(
+              new Error('Your email domain is not permitted by this organisation.'),
+              { statusCode: 403, claimAudit: { id: inv.invitation_id, reason: 'domain_not_allowed' } }
             );
           }
         }
@@ -3140,6 +3162,18 @@ export function createPlayerRouter() {
         token: result.session.rawToken,
       });
     } catch (err) {
+      if (err?.claimAudit) {
+        await recordAuditEvent({
+          db: getDb(),
+          actorType: 'anonymous',
+          actorId: 'invitation_claim',
+          action: 'invitation.claim_failed',
+          targetType: 'participant_invitation',
+          targetId: err.claimAudit.id,
+          outcome: 'failure',
+          metadata: { reason: err.claimAudit.reason },
+        }).catch(() => {});
+      }
       return res.status(err.statusCode || 500).json({ error: err.message });
     }
   });

@@ -914,15 +914,19 @@ export async function emitBaitCheckMissionEvent({ participantId, attemptId, norm
   const sig = signBaitCheckPayload(secret, Buffer.from(rawBody, 'utf8'));
 
   try {
-    await fetch(`${baseUrl}/api/cyberquest/events/${encodeURIComponent(tenantSlug)}`, {
+    const resp = await fetch(`${baseUrl}/api/cyberquest/events/${encodeURIComponent(tenantSlug)}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'X-BaitCheck-Signature': sig,
       },
       body: rawBody,
+      signal: AbortSignal.timeout(10000),
     });
-  } catch {
-    // Non-blocking: never disrupt player mission completion
+    if (!resp.ok) {
+      console.warn(`[baitcheckBridge] event delivery failed (${resp.status}) for tenant=${tenantSlug}`);
+    }
+  } catch (err) {
+    console.warn(`[baitcheckBridge] event delivery error for tenant=${tenantSlug}:`, err?.message || err);
   }
 }

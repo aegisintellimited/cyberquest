@@ -128,7 +128,7 @@ async function queryLinearGraphQL(accessToken, query, variables = {}) {
 // ==========================================
 // 1. Health Endpoint (Docker / Caddy Ready)
 // ==========================================
-app.get('/health', async (_req, res) => {
+app.get(['/health', '/healthz'], async (_req, res) => {
   try {
     const db = getDb();
     const row = await db.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get();
@@ -260,6 +260,14 @@ app.post('/api/attempts/:attemptId/expire', async (req, res) => {
       req.params.attemptId,
       resolved?.participant?.participant_id || null
     );
+    if (result?.expired && result?.attempt?.status === 'completed' && resolved?.participant?.participant_id) {
+      void emitBaitCheckMissionEvent({
+        participantId: resolved.participant.participant_id,
+        attemptId: req.params.attemptId,
+        normalizedScore: result.attempt.normalized_score,
+        progression: result.progression,
+      });
+    }
     return res.json(result);
   } catch (err) {
     return res.status(err.statusCode || 500).json({ error: err.message });
@@ -305,17 +313,21 @@ app.get('/api/missions/:id/assets/:assetId', async (req, res) => {
 // ==========================================
 // 6. Linear OAuth 2.0 & Context Importer (Preserved)
 // ==========================================
-app.get('/api/auth/url', (req, res) => {
+app.get('/api/auth/url', async (req, res) => {
+  const admin = await resolveAdminFromRequest(req);
+  if (!admin?.admin) {
+    return res.status(401).json({ error: 'Admin authentication required.' });
+  }
   const clientId = process.env.LINEAR_CLIENT_ID?.trim();
   const clientSecret = process.env.LINEAR_CLIENT_SECRET?.trim();
   if (!clientId || !clientSecret) {
     return res.status(503).json({
       error: 'Linear OAuth is not configured.',
-      redirectUri: getRedirectUri(req),
+      redirectUri: getRedirectUri('/auth/callback'),
     });
   }
 
-  const redirectUri = getRedirectUri(req);
+  const redirectUri = getRedirectUri('/auth/callback');
   const { state, nonce } = createOAuthState();
   res.cookie(STATE_COOKIE_NAME, nonce, { ...LINEAR_STATE_COOKIE, maxAge: 10 * 60 * 1000 });
 
@@ -365,7 +377,7 @@ async function handleLinearCallback(req, res) {
       body: new URLSearchParams({
         grant_type: 'authorization_code',
         code,
-        redirect_uri: getRedirectUri(req),
+        redirect_uri: getRedirectUri('/auth/callback'),
         client_id: clientId,
         client_secret: clientSecret,
       }),
@@ -407,13 +419,17 @@ async function handleLinearCallback(req, res) {
 app.get('/auth/callback', handleLinearCallback);
 app.get('/auth/callback/', handleLinearCallback);
 
-app.get('/api/auth/status', (req, res) => {
+app.get('/api/auth/status', async (req, res) => {
+  const admin = await resolveAdminFromRequest(req);
+  if (!admin?.admin) {
+    return res.status(401).json({ error: 'Admin authentication required.' });
+  }
   const configured = Boolean(process.env.LINEAR_CLIENT_ID?.trim() && process.env.LINEAR_CLIENT_SECRET?.trim());
   const session = getSessionToken(req.cookies?.[SESSION_COOKIE_NAME]);
   res.json({
     configured,
     connected: Boolean(session),
-    redirectUri: getRedirectUri(req),
+    redirectUri: getRedirectUri('/auth/callback'),
     viewer: session?.viewer || null,
     organization: session?.organization || null,
   });

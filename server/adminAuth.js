@@ -55,8 +55,7 @@ function getCookieOptions(req) {
   return {
     httpOnly: true,
     secure: isHttps,
-    sameSite: isHttps ? 'none' : 'lax',
-    partitioned: isHttps ? true : undefined,
+    sameSite: 'lax',
     path: '/',
     maxAge: SESSION_TTL_MS,
   };
@@ -66,7 +65,7 @@ function validateCsrfForCookieMutation(req) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return true;
   if (req.headers['x-requested-with']) return true;
   const origin = req.headers.origin;
-  if (!origin) return true;
+  if (!origin) return false;
   try {
     const originHost = new URL(origin).host;
     const reqHost = req.headers['x-forwarded-host'] || req.headers.host;
@@ -491,6 +490,7 @@ export function createAdminAuthRouter() {
       return res.status(401).json({ error: '2FA challenge expired. Please sign in again.' });
     }
 
+    let failedAuditPayload = null;
     try {
       const result = await withTransaction(async (db) => {
         const admin = await db
@@ -508,37 +508,29 @@ export function createAdminAuthRouter() {
           const normalizedHash = sha256Hex(normalizeRecoveryCode(code));
           const rc = await db
             .prepare(
-              'SELECT code_id FROM admin_recovery_codes WHERE admin_id = ? AND code_hash = ? AND used_at IS NULL'
+              'SELECT code_id FROM admin_recovery_codes WHERE admin_id = ? AND code_hash = ? AND used_at IS NULL FOR UPDATE'
             )
             .get(admin.admin_id, normalizedHash);
           if (!rc) {
-            await recordAuditEvent({
-              db,
-              actorType: 'admin',
-              actorId: admin.admin_id,
-              action: 'admin.login.mfa_failed',
-              outcome: 'failure',
-              metadata: { method },
-            });
+            failedAuditPayload = { adminId: admin.admin_id, method };
             throw Object.assign(new Error('Invalid or already-used recovery code.'), {
               statusCode: 401,
             });
           }
-          await db
-            .prepare('UPDATE admin_recovery_codes SET used_at = ? WHERE code_id = ?')
+          const upd = await db
+            .prepare('UPDATE admin_recovery_codes SET used_at = ? WHERE code_id = ? AND used_at IS NULL')
             .run(now, rc.code_id);
+          if (upd.changes === 0) {
+            failedAuditPayload = { adminId: admin.admin_id, method };
+            throw Object.assign(new Error('Invalid or already-used recovery code.'), {
+              statusCode: 401,
+            });
+          }
         } else {
           const secret = decryptSecret(admin.totp_secret_enc);
           const check = verifyTotpCode(secret, code, { lastUsedStep: admin.totp_last_step });
           if (!check.valid) {
-            await recordAuditEvent({
-              db,
-              actorType: 'admin',
-              actorId: admin.admin_id,
-              action: 'admin.login.mfa_failed',
-              outcome: 'failure',
-              metadata: { method },
-            });
+            failedAuditPayload = { adminId: admin.admin_id, method };
             throw Object.assign(new Error('Invalid 6-digit authenticator code.'), {
               statusCode: 401,
             });
@@ -581,6 +573,21 @@ export function createAdminAuthRouter() {
         remaining_recovery_codes: result.remaining_recovery_codes,
       });
     } catch (err) {
+      if (failedAuditPayload) {
+        challenge.failedAttempts = (challenge.failedAttempts || 0) + 1;
+        await recordAuditEvent({
+          db: getDb(),
+          actorType: 'admin',
+          actorId: failedAuditPayload.adminId,
+          action: 'admin.login.mfa_failed',
+          outcome: 'failure',
+          metadata: { method: failedAuditPayload.method, attempts: challenge.failedAttempts },
+        }).catch(() => {});
+        if (challenge.failedAttempts >= 5) {
+          pendingMfaChallenges.delete(challengeKey);
+          return res.status(429).json({ error: 'Too many failed 2FA attempts. Please sign in again.' });
+        }
+      }
       return res.status(err.statusCode || 500).json({ error: err.message || '2FA verification failed.' });
     }
   });
@@ -913,6 +920,9 @@ export function createAdminAuthRouter() {
 
   // 13. Update admin status (with last-active-admin lockout guard)
   router.patch('/admins/:adminId', requireAdminAuth, async (req, res) => {
+    if (req.adminAuth.admin.role !== 'owner') {
+      return res.status(403).json({ error: 'Only an owner administrator can modify administrator accounts.' });
+    }
     const targetId = req.params.adminId;
     const status = req.body?.status;
     if (!['active', 'disabled'].includes(status)) {
@@ -970,6 +980,9 @@ export function createAdminAuthRouter() {
 
   // 14. Permanently delete an administrator account (with self-delete & last-active-admin guards)
   router.delete('/admins/:adminId', requireAdminAuth, async (req, res) => {
+    if (req.adminAuth.admin.role !== 'owner') {
+      return res.status(403).json({ error: 'Only an owner administrator can delete administrator accounts.' });
+    }
     const targetId = String(req.params.adminId || '').trim();
     if (!targetId) {
       return res.status(400).json({ error: 'Administrator ID is required.' });

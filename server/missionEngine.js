@@ -30,7 +30,13 @@ const FORBIDDEN_PLAYER_KEYS = new Set([
   'required_evidence_ids',
   'server_rules',
   'branch_conditions',
+  'attacker_pushback',
 ]);
+
+let _missionsCache = null;
+let _missionsCacheAt = 0;
+let _missionsCacheDir = '';
+const MISSIONS_CACHE_TTL_MS = 60_000;
 
 export function getMissionsDir() {
   const configured = process.env.BAITQUEST_MISSIONS_DIR?.trim();
@@ -70,6 +76,10 @@ function sanitizePlayerMission(missionYaml) {
  */
 export function discoverMissions() {
   const baseDir = getMissionsDir();
+  const now = Date.now();
+  if (_missionsCache && _missionsCacheDir === baseDir && now - _missionsCacheAt < MISSIONS_CACHE_TTL_MS) {
+    return _missionsCache;
+  }
   const catalog = new Map();
   if (!fs.existsSync(baseDir)) return catalog;
 
@@ -138,6 +148,9 @@ export function discoverMissions() {
     }
   }
 
+  _missionsCache = catalog;
+  _missionsCacheAt = Date.now();
+  _missionsCacheDir = baseDir;
   return catalog;
 }
 
@@ -439,7 +452,8 @@ export function evaluateInteraction(serverRules, interactionId, responsePayload,
 
     if (matchedCount > 0 && scoring.partial_credit?.enabled) {
       const perItem = Number(scoring.partial_credit.points_per_required_item || 0);
-      const awarded = Math.min(maxPoints, matchedCount * perItem);
+      const unexpectedCount = submitted.filter((id) => !required.includes(id)).length;
+      const awarded = Math.max(0, Math.min(maxPoints, (matchedCount - unexpectedCount) * perItem));
       return {
         score_awarded: awarded,
         max_points: maxPoints,
@@ -1000,6 +1014,20 @@ export async function startOrResumeAttempt({
             }
           );
         }
+      } else if (normalizedMode === 'practice' && participantId) {
+        const hasOfficial = await db
+          .prepare(
+            `SELECT 1 FROM attempts
+             WHERE participant_id = ? AND mission_id = ? AND mode = 'official' AND status = 'completed'
+             LIMIT 1`
+          )
+          .get(participantId, missionId);
+        if (!hasOfficial) {
+          throw Object.assign(
+            new Error('Complete your official attempt before practicing this mission.'),
+            { statusCode: 403, code: 'OFFICIAL_REQUIRED_BEFORE_PRACTICE' }
+          );
+        }
       }
     }
 
@@ -1101,7 +1129,7 @@ export async function submitInteractionResponse({
   requesterParticipantId = null,
 }) {
   return withTransaction(async (db) => {
-    const attempt = await db.prepare('SELECT * FROM attempts WHERE attempt_id = ?').get(attemptId);
+    const attempt = await db.prepare('SELECT * FROM attempts WHERE attempt_id = ? FOR UPDATE').get(attemptId);
     if (!attempt) {
       throw Object.assign(new Error('Attempt not found'), { statusCode: 404 });
     }

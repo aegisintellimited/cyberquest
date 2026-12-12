@@ -337,7 +337,8 @@ export function buildScheduleSlots({
   }
 
   let guard = 0;
-  while (slots.length < count && guard < count + 50) {
+  const maxGuard = Math.max(count * 3, count + 100);
+  while (slots.length < count && guard < maxGuard) {
     guard += 1;
     if (!usedPeriodKeys.has(cursor.period_key)) {
       const isFirstImmediate = !startAtNextPeriod && slots.length === 0;
