@@ -28,6 +28,16 @@ const loginRateLimiter = new Map(); // key -> { count, resetAt }
 
 function checkRateLimit(key, maxAttempts = 10, windowMs = 15 * 60 * 1000) {
   const now = Date.now();
+  if (loginRateLimiter.size > 5000) {
+    for (const [k, v] of loginRateLimiter.entries()) {
+      if (v.resetAt <= now) loginRateLimiter.delete(k);
+    }
+    while (loginRateLimiter.size > 5000) {
+      const oldest = loginRateLimiter.keys().next().value;
+      if (!oldest) break;
+      loginRateLimiter.delete(oldest);
+    }
+  }
   const entry = loginRateLimiter.get(key);
   if (!entry || entry.resetAt <= now) {
     loginRateLimiter.set(key, { count: 1, resetAt: now + windowMs });

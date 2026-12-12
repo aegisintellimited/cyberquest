@@ -1707,9 +1707,9 @@ export function createOperatorRouter() {
             .prepare(
               `SELECT participant_id, department, business_unit
                FROM participants
-               WHERE participant_id IN (${participantIds.map(() => '?').join(',')}) AND status = 'active'`
+               WHERE organisation_id = ? AND participant_id IN (${participantIds.map(() => '?').join(',')}) AND status = 'active'`
             )
-            .all(...participantIds)
+            .all(campaign.organisation_id, ...participantIds)
         : [];
 
       const targetIds = new Set(targetParticipants.map((p) => p.participant_id));

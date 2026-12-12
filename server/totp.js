@@ -11,7 +11,7 @@ function getMasterKey() {
   if (raw && raw.length >= 16) {
     return crypto.createHash('sha256').update(raw).digest();
   }
-  if (process.env.BAITQUEST_ENV === 'production') {
+  if (process.env.BAITQUEST_ENV === 'production' || process.env.NODE_ENV === 'production') {
     throw new Error('BAITQUEST_SESSION_SECRET must be configured in production (min 16 chars).');
   }
   return EPHEMERAL_FALLBACK_SECRET;

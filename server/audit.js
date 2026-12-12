@@ -130,20 +130,31 @@ export async function listAuditEvents({ limit = 100, offset = 0, action = null, 
 
 export async function verifyAuditChain() {
   const db = getDb();
-  const rows = await db.prepare('SELECT * FROM audit_events ORDER BY seq ASC').all();
   let expectedPrev = 'GENESIS';
+  let lastSeq = 0;
+  let checked = 0;
+  const BATCH_SIZE = 1000;
 
-  for (let i = 0; i < rows.length; i += 1) {
-    const row = rows[i];
-    if (row.prev_hash !== expectedPrev) {
-      return { valid: false, checked: i + 1, broken_event_id: row.event_id, reason: 'prev_hash_mismatch' };
+  while (true) {
+    const rows = await db
+      .prepare('SELECT * FROM audit_events WHERE seq > ? ORDER BY seq ASC LIMIT ?')
+      .all(lastSeq, BATCH_SIZE);
+    if (!rows.length) break;
+
+    for (const row of rows) {
+      checked += 1;
+      lastSeq = Number(row.seq);
+      if (row.prev_hash !== expectedPrev) {
+        return { valid: false, checked, broken_event_id: row.event_id, reason: 'prev_hash_mismatch' };
+      }
+      const recomputed = computeEventHash(row);
+      if (recomputed !== row.event_hash) {
+        return { valid: false, checked, broken_event_id: row.event_id, reason: 'event_hash_mismatch' };
+      }
+      expectedPrev = row.event_hash;
     }
-    const recomputed = computeEventHash(row);
-    if (recomputed !== row.event_hash) {
-      return { valid: false, checked: i + 1, broken_event_id: row.event_id, reason: 'event_hash_mismatch' };
-    }
-    expectedPrev = row.event_hash;
+    if (rows.length < BATCH_SIZE) break;
   }
 
-  return { valid: true, checked: rows.length };
+  return { valid: true, checked };
 }

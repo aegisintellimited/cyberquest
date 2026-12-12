@@ -337,10 +337,7 @@ async function handleLinearCallback(req, res) {
   if (error) {
     res.clearCookie(STATE_COOKIE_NAME, LINEAR_STATE_COOKIE);
     return res.status(400).send(
-      renderOAuthCallbackHtml({
-        success: false,
-        error: String(errorDescription || error || 'Linear authorization was cancelled.'),
-      })
+      renderOAuthCallbackHtml(false, String(errorDescription || error || 'Linear authorization was cancelled.'))
     );
   }
 
@@ -349,10 +346,7 @@ async function handleLinearCallback(req, res) {
 
   if (typeof code !== 'string' || !code || typeof state !== 'string' || !consumeOAuthState(state, stateNonce)) {
     return res.status(400).send(
-      renderOAuthCallbackHtml({
-        success: false,
-        error: 'Invalid or expired OAuth state. Please try connecting Linear again.',
-      })
+      renderOAuthCallbackHtml(false, 'Invalid or expired OAuth state. Please try connecting Linear again.')
     );
   }
 
@@ -360,7 +354,7 @@ async function handleLinearCallback(req, res) {
   const clientSecret = process.env.LINEAR_CLIENT_SECRET?.trim();
   if (!clientId || !clientSecret) {
     return res.status(503).send(
-      renderOAuthCallbackHtml({ success: false, error: 'Linear OAuth credentials are not configured.' })
+      renderOAuthCallbackHtml(false, 'Linear OAuth credentials are not configured.')
     );
   }
 
@@ -380,10 +374,7 @@ async function handleLinearCallback(req, res) {
     const tokenData = await tokenResp.json().catch(() => ({}));
     if (!tokenResp.ok || !tokenData.access_token) {
       return res.status(502).send(
-        renderOAuthCallbackHtml({
-          success: false,
-          error: tokenData.error_description || tokenData.error || 'Token exchange with Linear failed.',
-        })
+        renderOAuthCallbackHtml(false, tokenData.error_description || tokenData.error || 'Token exchange with Linear failed.')
       );
     }
 
@@ -392,7 +383,8 @@ async function handleLinearCallback(req, res) {
       `query ViewerInfo { viewer { id name email } organization { id name urlKey } }`
     ).catch(() => ({}));
 
-    const sessionId = saveSessionToken({
+    const sessionId = crypto.randomBytes(32).toString('base64url');
+    saveSessionToken(sessionId, {
       accessToken: tokenData.access_token,
       expiresIn: tokenData.expires_in,
       viewer: viewerData.viewer || null,
@@ -404,10 +396,10 @@ async function handleLinearCallback(req, res) {
       maxAge: (typeof tokenData.expires_in === 'number' ? tokenData.expires_in : 86400) * 1000,
     });
 
-    return res.send(renderOAuthCallbackHtml({ success: true }));
+    return res.send(renderOAuthCallbackHtml(true));
   } catch {
     return res.status(500).send(
-      renderOAuthCallbackHtml({ success: false, error: 'Unexpected error completing Linear sign-in.' })
+      renderOAuthCallbackHtml(false, 'Unexpected error completing Linear sign-in.')
     );
   }
 }
@@ -428,7 +420,7 @@ app.get('/api/auth/status', (req, res) => {
 });
 
 app.post('/api/auth/logout', (req, res) => {
-  if (!isAllowedRequestOrigin(req)) {
+  if (!isAllowedRequestOrigin(req.headers.origin)) {
     return res.status(403).json({ error: 'Invalid request origin' });
   }
   deleteSessionToken(req.cookies?.[SESSION_COOKIE_NAME]);
@@ -550,7 +542,8 @@ app.get('/', (req, res) => {
 app.use((err, _req, res, _next) => {
   console.error('[Unhandled server error]', err);
   if (res.headersSent) return;
-  res.status(err?.statusCode || 500).json({ error: err?.message || 'Internal server error' });
+  const code = err?.statusCode || 500;
+  res.status(code).json({ error: code < 500 && err?.message ? err.message : 'Internal server error' });
 });
 
 // Initialize PostgreSQL database & migrations before accepting traffic
