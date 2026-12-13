@@ -1,9 +1,6 @@
 services:
   runtime:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    image: baitquest-runtime:latest
+    image: ghcr.io/aegisintellimited/cyberquest:${CYBERQUEST_TAG:-main}
     container_name: baitquest-runtime
     restart: unless-stopped
     user: "10001:10001"
@@ -31,7 +28,6 @@ services:
       - BAITCHECK_V2_URL=${BAITCHECK_V2_URL:-https://v2.baitcheck.io}
     volumes:
       - baitquest-data:/app/runtime/data
-      - ./examples/missions:/app/examples/missions:ro
     expose:
       - "8000"
     networks:
